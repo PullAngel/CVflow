@@ -2,6 +2,18 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es/). Versionado [SemVer](https://semver.org/lang/es/).
 
+## [1.2.7] — las correcciones no llegaban al dispositivo
+
+Un bug ya corregido y desplegado seguía reproduciéndose en el teléfono. No era el fix: era la entrega. El mensaje de error que veía el usuario era literalmente el texto de la versión anterior, lo que probó que el código nuevo nunca llegó a ejecutarse.
+
+Causa: `registerType: "autoUpdate"` sugiere que la app se actualiza sola, pero el script que inyectaba el plugin solo *registraba* el service worker. Al desplegarse una versión nueva, esta se instalaba y tomaba control — mientras la pestaña abierta seguía ejecutando el JavaScript que ya había cargado. La corrección recién aparecía en la *segunda* recarga, y nada avisaba de hacerla. En una PWA instalada, que puede quedar abierta días sin una sola navegación, podía no llegar nunca.
+
+### Corregido
+- **La app ahora se recarga sola cuando una versión nueva toma control** (`registerSW({ immediate: true })` desde `virtual:pwa-register`, en `src/main.tsx`). Es la ruta de auto-actualización real del plugin, que escucha `activated` y recarga cuando el worker es una actualización.
+- **Chequeo periódico de versión cada hora** para la PWA instalada, que de otro modo no se enteraría de una versión nueva sin navegar.
+
+> Nota: este arreglo no puede auto-instalarse en dispositivos que ya tienen la versión anterior — el service worker viejo no sabe recargarse. Hace falta una limpieza manual una única vez (cerrar la app y borrar los datos del sitio, o reinstalar la PWA). A partir de ahí, las actualizaciones son automáticas.
+
 ## [1.2.6] — respuesta vacía por agotar tokens "pensando"
 
 Encontrado probando `gemini-3.6-flash` recién elegido a mano tras el fix anterior: "Gemini no devolvió contenido (motivo: MAX_TOKENS)". No es un problema del modelo elegido — es un comportamiento nuevo de toda la familia Flash/Pro actual (2.5 en adelante), que "piensa" antes de responder y factura ese razonamiento contra el mismo `maxOutputTokens` que el texto visible. El límite anterior (8192, el default desnudo de la API) le alcanzaba al razonamiento y no le dejaba nada al JSON de salida.
