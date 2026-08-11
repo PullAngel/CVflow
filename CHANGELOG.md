@@ -2,6 +2,14 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es/). Versionado [SemVer](https://semver.org/lang/es/).
 
+## [1.2.5] — el modelo por defecto elegía siempre el más viejo
+
+Encontrado en el primer uso real con una API key: CVFlow preseleccionó `gemini-2.5-flash`, que Google ya no habilita para claves nuevas. La taxonomía de errores hizo bien su trabajo (lo reportó como `model-unavailable`, con el mensaje de Google y la indicación de elegir otro), pero la preselección no debería haber llegado ahí.
+
+### Corregido
+- **El default se quedaba con el Flash más antiguo disponible.** Model Discovery devuelve la lista ordenada alfabéticamente por etiqueta, así que tomar la primera coincidencia de `/flash/` elegía "Gemini 2.5 Flash" incluso teniendo "Gemini 3.6 Flash" a la vista. El default envejecía solo con cada versión que publicaba Google, hasta caer en un modelo retirado. Ahora `pickDefaultModel()` compara: Flash completo antes que Pro o Lite, estable antes que preview (los preview traen límites de uso más ajustados, justo lo que rompe el objetivo de cinco minutos), y versión más alta gana — comparada como número, para que la 10 no quede por detrás de la 9 como pasa al comparar texto. Sigue sin haber ningún nombre de modelo fijado en el código.
+- La regla vivía en `src/ui/pages/Settings.tsx`, dentro del componente. Se movió a `src/core/ai/providers/`, que es donde la arquitectura pide que esté la lógica de negocio, y por eso ahora tiene tests.
+
 ## [1.2.4] — verificación completa y dos fugas encontradas leyendo lo que de verdad se envía
 
 Primera verificación de punta a punta: `npm test`, `npm run build` y la app corriendo en el navegador (modo demo → CV resuelto → PDF exportado). El build de 1.2.3 quedó confirmado. La revisión posterior encontró dos defectos reales en las dos garantías centrales del producto — ninguno lo detectaba la suite existente, porque los tests miraban las funciones aisladas y no el resultado que efectivamente sale del sistema.

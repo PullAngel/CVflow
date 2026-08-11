@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useApp } from "../../state/store";
 import { Field } from "../components/shared";
-import { providers, getProvider } from "../../core/ai/providers";
+import { providers, getProvider, pickDefaultModel } from "../../core/ai/providers";
 import { downloadBackup, importBackup } from "../../core/storage/backup";
 import { AIProviderError } from "../../core/ai/AIProvider";
 import type { AIModelInfo } from "../../core/domain/model";
@@ -43,8 +43,7 @@ export function SettingsPage() {
       const current = useApp.getState().settings;
       const prevFavorite = current.favoriteModels[provider.meta.id] ?? "";
       const autoPick =
-        found.some((m) => m.id === prevFavorite) ? prevFavorite
-        : (found.find((m) => /flash/i.test(m.id) && !/lite|8b/i.test(m.id)) ?? found[0]).id;
+        found.some((m) => m.id === prevFavorite) ? prevFavorite : pickDefaultModel(found);
       await setSettings({
         ...current,
         discoveredModels: { ...current.discoveredModels, [provider.meta.id]: found },

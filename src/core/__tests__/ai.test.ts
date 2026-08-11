@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { mapGeminiError, mapTransportError, parseModelList } from "../ai/providers/gemini";
 import { extractJson } from "../ai/AIProvider";
+import { pickDefaultModel } from "../ai/providers";
 
 describe("mapGeminiError (taxonomía de errores)", () => {
   const body = (message: string) => ({ error: { message } });
@@ -60,6 +61,45 @@ describe("parseModelList (Model Discovery)", () => {
   it("tolera respuestas vacías o malformadas sin lanzar", () => {
     expect(parseModelList({})).toEqual([]);
     expect(parseModelList({ models: [{ name: "models/x" }] })).toEqual([]);
+  });
+});
+
+describe("pickDefaultModel (default que no envejece solo)", () => {
+  // Tal como llega de Model Discovery: ordenada alfabéticamente por etiqueta,
+  // que es justamente lo que hacía que se eligiera el Flash más viejo.
+  const listaReal = [
+    { id: "gemini-2.5-flash" },
+    { id: "gemini-2.5-flash-lite" },
+    { id: "gemini-2.5-pro" },
+    { id: "gemini-3.5-flash" },
+    { id: "gemini-3.5-flash-lite" },
+    { id: "gemini-3.6-flash" },
+  ];
+
+  it("elige el Flash de versión más alta, no el primero de la lista", () => {
+    expect(pickDefaultModel(listaReal)).toBe("gemini-3.6-flash");
+  });
+
+  it("prefiere estable antes que preview aunque el preview sea más nuevo", () => {
+    expect(pickDefaultModel([
+      { id: "gemini-3.6-flash" },
+      { id: "gemini-4.0-flash-preview" },
+    ])).toBe("gemini-3.6-flash");
+  });
+
+  it("compara versiones como números: 10 es más nuevo que 9", () => {
+    expect(pickDefaultModel([
+      { id: "gemini-9.0-flash" },
+      { id: "gemini-10.0-flash" },
+    ])).toBe("gemini-10.0-flash");
+  });
+
+  it("cae en Pro si el proveedor no ofrece ningún Flash", () => {
+    expect(pickDefaultModel([{ id: "gemini-2.5-pro" }])).toBe("gemini-2.5-pro");
+  });
+
+  it("no revienta con una lista vacía", () => {
+    expect(pickDefaultModel([])).toBe("");
   });
 });
 

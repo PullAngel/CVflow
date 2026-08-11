@@ -1,6 +1,6 @@
 {
   "name": "cvflow",
-  "version": "1.2.4",
+  "version": "1.2.5",
   "description": "Sistema operativo local y open source para postulaciones laborales: adapta tu CV a cualquier oferta en menos de cinco minutos.",
   "private": true,
   "type": "module",
