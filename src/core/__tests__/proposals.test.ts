@@ -46,6 +46,24 @@ describe("validateProposals (firewall anti-invención)", () => {
     expect(discarded[0].why).toMatch(/prohibida/i);
   });
 
+  it("sigue detectando invención aunque la base tenga una entrada en blanco", () => {
+    // Una habilidad con nombre vacío o de solo espacios es fácil de crear sin
+    // querer en el editor de la base. No debe desarmar el firewall.
+    const sucia = {
+      ...base,
+      skills: [
+        ...base.skills,
+        { id: "blank", name: "   ", category: "technical" as const, tags: [] },
+      ],
+    };
+    const { proposals, discarded } = validateProposals(
+      [raw({ after: "Experto en Kubernetes y despliegues en AWS." })],
+      sucia, profile,
+    );
+    expect(proposals).toHaveLength(0);
+    expect(discarded).toHaveLength(1);
+  });
+
   it("limita la cantidad de propuestas a maxAutoChanges", () => {
     const capped = { ...profile, rules: { ...profile.rules, maxAutoChanges: 2 } };
     const many = Array.from({ length: 5 }, (_, i) =>

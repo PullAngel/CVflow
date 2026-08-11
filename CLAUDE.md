@@ -24,19 +24,25 @@ Sin servidor propio, sin cuentas, sin cobro. Los datos viven solo en el disposit
 2. El diff a nivel de palabra de las propuestas marcaba una palabra sin cambios como modificada, porque el tokenizador pegaba cada palabra a su espacio siguiente (`"Postman"` al final de una frase ≠ `"Postman "` en medio de una frase, aunque sea la misma palabra). Corregido separando palabras y espacios en tokens independientes — ver `src/core/tailor/diff.ts`.
 3. `npm run build` fallaba por un choque de tipos entre `vite` y `vitest` (dos copias de `Plugin<any>` resueltas por rutas de módulo distintas). Se intentó primero con una referencia de tipos (`/// <reference types="vitest/config" />`), que no alcanzó porque esa forma es de Vitest 3+ y la versión instalada es 2.x. La solución final fue **separar `vite.config.ts` de `vitest.config.ts`** en dos archivos, para que el build nunca dependa de qué versión de Vitest resuelva npm.
 
-**Última acción tomada:** se corrigió (3) y se subió como v1.2.3. **Todavía no se confirmó que `npm run build` pase con este último cambio** — es lo primero que hay que verificar.
+**Verificado de punta a punta (v1.2.4).** `npm test` (79/79), `npm run build` y la app corriendo en el navegador: modo demo → CV resuelto → PDF exportado, sin errores de consola. El repositorio vive en `https://github.com/PullAngel/CVflow` (privado), con `main` como rama estable y `dev` como rama de trabajo.
+
+Esa revisión encontró dos defectos más en las dos garantías centrales del producto, y ambos comparten una misma causa: **los tests miraban las funciones aisladas, no el resultado que sale del sistema.**
+
+4. Una habilidad en blanco (`"   "`) en la base desactivaba por completo el firewall anti-invención, porque se comprobaba si el texto era vacío antes de recortar espacios y la cadena vacía es subcadena de todo. Cualquier tecnología inventada pasaba.
+5. El nombre completo, el email y el teléfono sí viajaban a la IA en los pasos 2 y 3: `redactBase()` los excluye, pero los prompts serializaban el `ResumeSnapshot` entero, que lleva el bloque de identidad para los exportadores. Corregido con `redactSnapshot()`.
+
+**Lección que conviene no perder:** un test que ejercita la función de redacción prueba la función, no la garantía. La garantía es "esto no aparece en lo que se envía", y hay que afirmarla sobre el texto final del prompt. Lo mismo vale para el resto del sistema.
 
 ### Próximo paso inmediato
 
+Después de cualquier cambio no trivial:
+
 ```bash
-npm install   # si no se hizo ya en esta máquina
-npm test      # debería dar 69/69
-npm run build # debería compilar sin errores — esto es lo que falta confirmar
+npm test      # 79/79
+npm run build # compila sin errores
 ```
 
-Si `npm run build` pasa: el proyecto queda verificado de punta a punta por primera vez. Reportarlo al usuario y preguntar si sigue con el repositorio en GitHub o con la siguiente fase de desarrollo.
-
-Si falla: leer el error completo, no asumir la causa, corregir, volver a correr los tres comandos. **No declarar el proyecto "listo" sin haber visto pasar estos tres comandos.**
+Y correr la app de verdad (`npm run dev`) antes de darla por terminada.
 
 ---
 

@@ -22,7 +22,14 @@ export type ItemCatalog = Map<string, { sectionId: SectionId; sectionTitle: stri
 /** Known tech-ish vocabulary extracted from the base (lowercased). */
 function baseVocabulary(base: ProfessionalBase): Set<string> {
   const v = new Set<string>();
-  const add = (s: string) => s && v.add(s.toLowerCase().trim());
+  // Trim BEFORE testing for emptiness: a skill named "   " is truthy but
+  // normalises to "", and an empty string is a substring of every token, so
+  // one blank entry anywhere in the base silently disabled the whole
+  // fabrication check below.
+  const add = (s: string) => {
+    const t = s?.toLowerCase().trim();
+    if (t) v.add(t);
+  };
   base.skills.forEach((s) => add(s.name));
   base.experiences.forEach((e) => e.technologies.forEach(add));
   base.projects.forEach((p) => p.technologies.forEach(add));
@@ -39,11 +46,16 @@ function baseVocabulary(base: ProfessionalBase): Set<string> {
 function looksFabricated(after: string, before: string, vocab: Set<string>): string | null {
   const techLike = after.match(/\b(?:[A-Z][A-Za-z0-9+#.]{1,24}|[A-Z]{2,10})\b/g) ?? [];
   const beforeLower = before.toLowerCase();
+  const terms = [...vocab];
   for (const token of techLike) {
     const t = token.toLowerCase();
     if (t.length < 3) continue;
     if (beforeLower.includes(t)) continue;
-    if ([...vocab].some((v) => v.includes(t) || t.includes(v))) continue;
+    if (vocab.has(t)) continue;
+    // Partial matches only for terms long enough to be meaningful: a
+    // two-letter skill like "Go" would otherwise wave through "Google",
+    // "Django" and "MongoDB" as if they were in the base.
+    if (terms.some((v) => v.length >= 3 && (v.includes(t) || t.includes(v)))) continue;
     // Common non-tech words in both languages are ignored.
     if (/^(the|and|for|with|una|los|las|del|con|para|profesional|experiencia|equipo|empresa)$/i.test(t)) continue;
     if (/^[A-Z][a-z]+$/.test(token)) continue; // ordinary capitalised word (sentence start, etc.)

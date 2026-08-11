@@ -49,6 +49,24 @@ export function redactBase(base: ProfessionalBase) {
   };
 }
 
+/**
+ * The ONLY view of a resolved résumé the AI is ever allowed to see.
+ *
+ * A `ResumeSnapshot` carries the identity block — `fullName`, `contactLine`
+ * (email · phone · location) and `links` — because that is what the exporters
+ * need to render a real CV. Steps 2 and 3 used to serialise the snapshot
+ * whole, which handed the provider exactly the fields `redactBase` had just
+ * been careful to withhold.
+ *
+ * Nothing downstream needs them: proposals address items by id, and companion
+ * documents are written against the "[Nombre]"/"[Empresa]" markers that
+ * `generateCompanionDocs` substitutes locally after the response comes back.
+ */
+export function redactSnapshot(s: ResumeSnapshot) {
+  const { fullName: _fullName, contactLine: _contactLine, links: _links, ...rest } = s;
+  return rest;
+}
+
 const langName = (l: string) => (l === "es" ? "español" : "English");
 
 const TRUTH_CONTRACT = `REGLAS INQUEBRANTABLES:
@@ -120,7 +138,7 @@ ${r.forbiddenWords.length ? `- Palabras prohibidas (no deben aparecer): ${r.forb
     },
     {
       role: "user",
-      content: `=== CV ACTUAL (resuelto desde la base) ===\n${JSON.stringify(snapshot)}
+      content: `=== CV ACTUAL (resuelto desde la base) ===\n${JSON.stringify(redactSnapshot(snapshot))}
 \n=== ANÁLISIS DE LA OFERTA ===\n${JSON.stringify(analysis)}
 ${excludedItems.length ? `\n=== ÍTEMS DE LA BASE EXCLUIDOS DE ESTE PERFIL (puedes proponer incluirlos con kind "include-item" usando su id; su contenido real se insertará automáticamente) ===\n${JSON.stringify(excludedItems)}` : ""}
 ${userAnswers ? `\n=== RESPUESTAS DEL USUARIO A TUS PREGUNTAS ===\n${userAnswers}` : ""}
@@ -157,7 +175,7 @@ export function buildCompanionPrompt(
     },
     {
       role: "user",
-      content: `=== CV APROBADO ===\n${JSON.stringify(snapshot)}
+      content: `=== CV APROBADO ===\n${JSON.stringify(redactSnapshot(snapshot))}
 === PUESTO ===\n${analysis.roleTitle || "según la oferta"}${job.company ? ` en ${job.company}` : ""}
 === KEYWORDS CLAVE ===\n${analysis.atsKeywords.slice(0, 12).join(", ")}
 \nDevuelve JSON exacto:

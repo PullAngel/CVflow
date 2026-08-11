@@ -2,6 +2,20 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es/). Versionado [SemVer](https://semver.org/lang/es/).
 
+## [1.2.4] — verificación completa y dos fugas encontradas leyendo lo que de verdad se envía
+
+Primera verificación de punta a punta: `npm test`, `npm run build` y la app corriendo en el navegador (modo demo → CV resuelto → PDF exportado). El build de 1.2.3 quedó confirmado. La revisión posterior encontró dos defectos reales en las dos garantías centrales del producto — ninguno lo detectaba la suite existente, porque los tests miraban las funciones aisladas y no el resultado que efectivamente sale del sistema.
+
+### Corregido
+- **Una entrada en blanco en la base desactivaba por completo el firewall anti-invención.** `baseVocabulary()` comprobaba si el texto era vacío *antes* de recortar espacios, así que una habilidad llamada `"   "` (trivial de crear sin querer en el editor) entraba al vocabulario como `""`. Como la cadena vacía es subcadena de cualquier token, `t.includes(v)` daba verdadero para todo y **cualquier** tecnología inventada pasaba la validación. Test que lo reproduce: una base con una habilidad en blanco dejaba pasar "Kubernetes" y "AWS". Se recorta antes de comprobar, y las coincidencias parciales ahora exigen términos de 3+ caracteres, para que una habilidad de dos letras como "Go" no valide "Google", "Django" ni "MongoDB".
+- **El nombre completo, el email y el teléfono viajaban a la IA en los pasos 2 y 3.** `redactBase()` los excluye con cuidado, pero `buildProposalPrompt` y `buildCompanionPrompt` serializaban el `ResumeSnapshot` entero — y un snapshot lleva el bloque de identidad (`fullName`, `contactLine` con email · teléfono · ubicación, y `links`) porque los exportadores lo necesitan para renderizar el CV. El test existente solo comprobaba `redactBase()` aislada, nunca el texto final del prompt. Se añadió `redactSnapshot()` y se usa en ambos prompts. Nada aguas abajo necesitaba esos campos: las propuestas referencian ítems por id, y los documentos de postulación ya se escribían contra los marcadores `[Nombre]`/`[Empresa]` que se sustituyen localmente al recibir la respuesta.
+- **Comparador de ordenamiento inconsistente** en la experiencia laboral: `(b.startDate > a.startDate ? 1 : -1)` nunca devolvía 0, así que ante dos empleos iniciados el mismo mes afirmaba a la vez que *a* va antes que *b* y que *b* va antes que *a*. El orden resultante quedaba a criterio del algoritmo de `sort`. Ahora usa `localeCompare`, que devuelve 0 y preserva el orden de la base.
+
+### Añadido
+- Tests de privacidad sobre el **texto real de los tres prompts** (no sobre las funciones de redacción aisladas), que fallan si el nombre, el email o el teléfono aparecen en lo que se envía.
+- `apple-touch-icon` y metadatos de app web en `index.html`: sin ellos, "Agregar a inicio" en iOS no usa el icono del manifiesto.
+- `.claude/launch.json` para levantar el servidor de desarrollo desde el entorno de Claude Code.
+
 ## [1.2.3] — el fix anterior no alcanzaba: configuración separada en vez de referencia de tipos
 
 La corrección 1.2.2 (`/// <reference types="vitest/config" />`) no eliminó el error, solo lo redujo a "el campo `test` no existe en `UserConfigExport`". Motivo: esa forma de referencia es válida desde Vitest 3; la versión instalada (`vitest ^2.1.8`) documenta `types="vitest"` para ese mismo propósito. La forma correcta depende de qué versión mayor de Vitest termine resolviendo npm, lo cual no es algo que este proyecto controle ni deba tener que adivinar.

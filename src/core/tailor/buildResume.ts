@@ -89,7 +89,12 @@ export function buildResume(base: ProfessionalBase, profile: Profile): ResumeSna
       case "experience": {
         const items: SnapshotItem[] = base.experiences
           .filter((e) => included(overrides, e.id))
-          .sort((a, b) => (b.startDate > a.startDate ? 1 : -1))
+          // localeCompare returns 0 for equal dates, so two jobs that started
+          // the same month keep the order they have in the base. The previous
+          // `? 1 : -1` never returned 0, which made the comparator report
+          // "a before b" AND "b before a" for a tie — the resulting order was
+          // then whatever the sort algorithm happened to do.
+          .sort((a, b) => b.startDate.localeCompare(a.startDate))
           .map((e) => {
             const o = overrideFor(overrides, e.id);
             return {

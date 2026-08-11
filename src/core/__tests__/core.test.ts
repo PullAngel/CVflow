@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { redactBase } from "../prompt/PromptEngine";
+import {
+  buildAnalysisPrompt, buildCompanionPrompt, buildProposalPrompt, redactBase,
+} from "../prompt/PromptEngine";
 import { toMarkdown, toPlainText } from "../export/text";
 import { diffLines } from "../tailor/diff";
 import { buildResume } from "../tailor/buildResume";
@@ -24,6 +26,47 @@ describe("redactBase (contexto mínimo hacia la IA)", () => {
     expect(r.experiences.length).toBeGreaterThan(0);
     expect(r.skills.map((s) => s.name)).toContain("SQL");
   });
+});
+
+describe("privacidad de los prompts realmente enviados", () => {
+  // redactBase() sola no prueba nada: lo que viaja es el texto final de cada
+  // prompt. Estos tests miran exactamente eso, mensaje por mensaje.
+  const snapshot = buildResume(base, profile);
+  const analysis = {
+    detectedLanguage: "es" as const, roleTitle: "QA Engineer", seniority: "Ssr",
+    hardSkills: [], tools: [], methodologies: [], softSkills: [],
+    atsKeywords: ["SQL"], responsibilities: [], niceToHave: [],
+    matched: [], missing: [], questions: [],
+  };
+  const job = {
+    id: "job-1", rawText: "Buscamos QA Engineer con SQL y Playwright.",
+    company: "Acme", website: "", url: "",
+    personalNotes: "Nota privada: me lo recomendó un amigo.",
+    createdAt: 0,
+  };
+
+  const sensibles: [string, string][] = [
+    ["nombre completo", base.personal.fullName],
+    ["teléfono", base.personal.phone],
+    ["email", base.personal.email],
+  ];
+
+  for (const [etiqueta, valor] of sensibles) {
+    it(`el prompt de análisis no envía el ${etiqueta}`, () => {
+      const texto = buildAnalysisPrompt(job, base, profile).map((m) => m.content).join("\n");
+      expect(texto).not.toContain(valor);
+    });
+
+    it(`el prompt de propuestas no envía el ${etiqueta}`, () => {
+      const texto = buildProposalPrompt(snapshot, analysis, profile, "").map((m) => m.content).join("\n");
+      expect(texto).not.toContain(valor);
+    });
+
+    it(`el prompt de documentos de postulación no envía el ${etiqueta}`, () => {
+      const texto = buildCompanionPrompt(snapshot, analysis, job, profile).map((m) => m.content).join("\n");
+      expect(texto).not.toContain(valor);
+    });
+  }
 });
 
 describe("exportadores de texto", () => {
