@@ -2,6 +2,15 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es/). Versionado [SemVer](https://semver.org/lang/es/).
 
+## [1.2.6] — respuesta vacía por agotar tokens "pensando"
+
+Encontrado probando `gemini-3.6-flash` recién elegido a mano tras el fix anterior: "Gemini no devolvió contenido (motivo: MAX_TOKENS)". No es un problema del modelo elegido — es un comportamiento nuevo de toda la familia Flash/Pro actual (2.5 en adelante), que "piensa" antes de responder y factura ese razonamiento contra el mismo `maxOutputTokens` que el texto visible. El límite anterior (8192, el default desnudo de la API) le alcanzaba al razonamiento y no le dejaba nada al JSON de salida.
+
+### Corregido
+- **`maxOutputTokens` por defecto subido de 8192 a 65536** (el techo que aceptan estos modelos), en `src/core/ai/providers/gemini.ts`. Sin costo cuando la respuesta es corta — se factura por tokens realmente producidos —, y elimina el modo de falla cuando no lo es.
+- **Mensaje específico cuando de todas formas se agota** (una oferta laboral pegada excepcionalmente larga podría repetirlo incluso con el nuevo límite): en vez del genérico "Gemini no devolvió contenido (motivo: MAX_TOKENS)", ahora explica la causa real y qué hacer — recortar la oferta a lo esencial.
+- La extracción de texto de la respuesta se aisló en `extractResponseText()`, función pura, siguiendo el mismo patrón que `mapGeminiError` — así quedó cubierta por tests sin necesitar mockear `fetch`.
+
 ## [1.2.5] — el modelo por defecto elegía siempre el más viejo
 
 Encontrado en el primer uso real con una API key: CVFlow preseleccionó `gemini-2.5-flash`, que Google ya no habilita para claves nuevas. La taxonomía de errores hizo bien su trabajo (lo reportó como `model-unavailable`, con el mensaje de Google y la indicación de elegir otro), pero la preselección no debería haber llegado ahí.

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { mapGeminiError, mapTransportError, parseModelList } from "../ai/providers/gemini";
+import { extractResponseText, mapGeminiError, mapTransportError, parseModelList } from "../ai/providers/gemini";
+import { AIProviderError } from "../ai/AIProvider";
 import { extractJson } from "../ai/AIProvider";
 import { pickDefaultModel } from "../ai/providers";
 
@@ -61,6 +62,33 @@ describe("parseModelList (Model Discovery)", () => {
   it("tolera respuestas vacías o malformadas sin lanzar", () => {
     expect(parseModelList({})).toEqual([]);
     expect(parseModelList({ models: [{ name: "models/x" }] })).toEqual([]);
+  });
+});
+
+describe("extractResponseText", () => {
+  it("devuelve el texto cuando la respuesta viene completa", () => {
+    expect(extractResponseText({ candidates: [{ content: { parts: [{ text: "hola" }] } }] })).toBe("hola");
+  });
+
+  it("MAX_TOKENS con texto vacío da un mensaje específico y accionable, no el genérico", () => {
+    try {
+      extractResponseText({ candidates: [{ content: { parts: [] }, finishReason: "MAX_TOKENS" }] });
+      throw new Error("no lanzó");
+    } catch (e) {
+      expect(e).toBeInstanceOf(AIProviderError);
+      expect((e as AIProviderError).code).toBe("empty");
+      expect((e as AIProviderError).message).toMatch(/límite de tokens pensando/i);
+      expect((e as AIProviderError).message).not.toMatch(/motivo: MAX_TOKENS/);
+    }
+  });
+
+  it("bloqueo de seguridad reporta el motivo real, no MAX_TOKENS", () => {
+    try {
+      extractResponseText({ promptFeedback: { blockReason: "SAFETY" } });
+      throw new Error("no lanzó");
+    } catch (e) {
+      expect((e as AIProviderError).message).toMatch(/motivo: SAFETY/);
+    }
   });
 });
 

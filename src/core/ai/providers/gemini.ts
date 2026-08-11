@@ -17,6 +17,20 @@ import {
 const ENDPOINT = "https://generativelanguage.googleapis.com/v1beta";
 const TIMEOUT_MS = 60_000;
 
+/**
+ * Every current Flash/Pro model "thinks" before answering, and those
+ * reasoning tokens are billed against the SAME `maxOutputTokens` budget as
+ * the visible answer — there is no separate allowance. The previous default
+ * (8192, the bare API default) left too little room once thinking ran: the
+ * model spent the whole budget reasoning about a full job posting plus the
+ * redacted base, and returned finishReason MAX_TOKENS with empty text.
+ *
+ * 65536 is the ceiling every current Flash/Pro model accepts, so raising the
+ * default costs nothing when a response is short (billing is by tokens
+ * actually produced) and removes the failure mode when it isn't.
+ */
+const DEFAULT_MAX_OUTPUT_TOKENS = 65_536;
+
 /* ------------------------------ pure: errors ------------------------------- */
 
 /** Classify an HTTP failure from Gemini using status AND body message. */
@@ -72,6 +86,36 @@ export function mapTransportError(e: unknown): AIProviderError {
     );
   }
   return new AIProviderError("No hay conexión con Gemini. Verifica tu red.", "network", e);
+}
+
+/* ------------------------------ pure: response ------------------------------ */
+
+interface GenerateContentBody {
+  candidates?: { content?: { parts?: { text?: string }[] }; finishReason?: string }[];
+  promptFeedback?: { blockReason?: string };
+}
+
+/** Extract the response text, or throw a classified, actionable error. */
+export function extractResponseText(data: GenerateContentBody): string {
+  const text = data?.candidates?.[0]?.content?.parts?.map((p) => p.text ?? "").join("") ?? "";
+  if (text) return text;
+
+  const reason = data?.promptFeedback?.blockReason ?? data?.candidates?.[0]?.finishReason;
+  // Even at DEFAULT_MAX_OUTPUT_TOKENS this can still happen with an
+  // unusually long job posting: worth a distinct, actionable message rather
+  // than folding it into the generic "no content" case below.
+  if (reason === "MAX_TOKENS") {
+    throw new AIProviderError(
+      "Gemini agotó el límite de tokens pensando la respuesta antes de escribirla, probablemente porque la oferta pegada es muy larga. Recorta la oferta a lo esencial (descripción del puesto y requisitos) e intenta de nuevo.",
+      "empty",
+    );
+  }
+  throw new AIProviderError(
+    reason
+      ? `Gemini no devolvió contenido (motivo: ${reason}). Intenta de nuevo o cambia de modelo.`
+      : "Gemini devolvió una respuesta vacía. Intenta de nuevo.",
+    "empty",
+  );
 }
 
 /* ------------------------ pure: model discovery ---------------------------- */
@@ -175,7 +219,7 @@ export const geminiProvider: AIProvider = {
           contents: [{ role: "user", parts: [{ text: user }] }],
           generationConfig: {
             temperature: req.temperature ?? 0.4,
-            maxOutputTokens: req.maxOutputTokens ?? 8192,
+            maxOutputTokens: req.maxOutputTokens ?? DEFAULT_MAX_OUTPUT_TOKENS,
             ...(req.json ? { responseMimeType: "application/json" } : {}),
             // Constrained decoding: the model is forced to conform, rather
             // than merely asked to. `extractJson` stays as a safety net.
@@ -188,20 +232,6 @@ export const geminiProvider: AIProvider = {
     const body = await safeJson(res);
     if (!res.ok) throw mapGeminiError(res.status, body, config.model);
 
-    const data = body as {
-      candidates?: { content?: { parts?: { text?: string }[] }; finishReason?: string }[];
-      promptFeedback?: { blockReason?: string };
-    };
-    const text = data?.candidates?.[0]?.content?.parts?.map((p) => p.text ?? "").join("") ?? "";
-    if (!text) {
-      const reason = data?.promptFeedback?.blockReason ?? data?.candidates?.[0]?.finishReason;
-      throw new AIProviderError(
-        reason
-          ? `Gemini no devolvió contenido (motivo: ${reason}). Intenta de nuevo o cambia de modelo.`
-          : "Gemini devolvió una respuesta vacía. Intenta de nuevo.",
-        "empty",
-      );
-    }
-    return { text };
+    return { text: extractResponseText(body as GenerateContentBody) };
   },
 };
