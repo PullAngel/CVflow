@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { extractResponseText, mapGeminiError, mapTransportError, parseModelList } from "../ai/providers/gemini";
 import { AIProviderError } from "../ai/AIProvider";
 import { extractJson } from "../ai/AIProvider";
-import { pickDefaultModel } from "../ai/providers";
+import { connectionTestRequest, pickDefaultModel } from "../ai/providers";
 
 describe("mapGeminiError (taxonomía de errores)", () => {
   const body = (message: string) => ({ error: { message } });
@@ -77,8 +77,12 @@ describe("extractResponseText", () => {
     } catch (e) {
       expect(e).toBeInstanceOf(AIProviderError);
       expect((e as AIProviderError).code).toBe("empty");
-      expect((e as AIProviderError).message).toMatch(/límite de tokens pensando/i);
+      expect((e as AIProviderError).message).toMatch(/razonando/i);
       expect((e as AIProviderError).message).not.toMatch(/motivo: MAX_TOKENS/);
+      // La misma ruta se dispara en "Probar conexión", donde no hay ninguna
+      // oferta: el mensaje no debe dar por sentado que el problema es el
+      // largo del texto pegado.
+      expect((e as AIProviderError).message).not.toMatch(/la oferta pegada/i);
     }
   });
 
@@ -89,6 +93,19 @@ describe("extractResponseText", () => {
     } catch (e) {
       expect((e as AIProviderError).message).toMatch(/motivo: SAFETY/);
     }
+  });
+});
+
+describe("connectionTestRequest", () => {
+  it("no impone tope de tokens: los modelos que razonan lo gastarían pensando", () => {
+    // El tope de 10 hacía que "Probar conexión" fallara SIEMPRE contra
+    // cualquier modelo actual, que consume ese presupuesto razonando antes
+    // de escribir una sola palabra.
+    expect(connectionTestRequest().maxOutputTokens).toBeUndefined();
+  });
+
+  it("pide una respuesta mínima, para que la prueba sea barata", () => {
+    expect(connectionTestRequest().messages).toHaveLength(1);
   });
 });
 

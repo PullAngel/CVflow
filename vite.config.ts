@@ -33,8 +33,19 @@ import { VitePWA } from "vite-plugin-pwa";
  */
 const base = process.env.VITE_BASE ?? "/";
 
+/**
+ * Version shown in Settings. Without it there is no way to tell, from the
+ * device, which build is actually running — and a service worker can serve
+ * a stale one silently, which already cost a debugging round trip chasing a
+ * bug that had been fixed and deployed.
+ */
+const appVersion = process.env.npm_package_version ?? "dev";
+
 export default defineConfig({
   base,
+  define: {
+    __APP_VERSION__: JSON.stringify(appVersion),
+  },
   plugins: [
     react(),
     VitePWA({

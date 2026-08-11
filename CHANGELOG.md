@@ -2,6 +2,22 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es/). Versionado [SemVer](https://semver.org/lang/es/).
 
+## [1.2.8] — "Probar conexión" no podía pasar nunca
+
+El botón de prueba pedía `maxOutputTokens: 10`. En cualquier modelo actual, que razona antes de responder y cobra ese razonamiento contra el mismo presupuesto que el texto visible, esos 10 tokens se agotan pensando: la prueba reportaba fallo para un modelo que funcionaba perfectamente. El `maxOutputTokens` por defecto subido en 1.2.6 no lo salvaba, porque el llamador lo pisaba explícitamente.
+
+Esto además reencuadra el diagnóstico de 1.2.6: el `MAX_TOKENS` original venía probablemente de este botón, no del análisis de una oferta. Subir el default de 8192 a 65536 sigue siendo correcto (los modelos con razonamiento necesitan margen), pero no era la causa de lo que se estaba reportando.
+
+### Corregido
+- **"Probar conexión" ya no impone tope de tokens.** No encarece nada: se factura por tokens realmente producidos, y la respuesta es una palabra.
+- **El mensaje de `MAX_TOKENS` ya no culpa al largo de la oferta.** La misma ruta se dispara en la prueba de conexión, donde no hay ninguna oferta: mandaba al usuario a recortar algo que nunca fue el problema. Ahora nombra la causa real (el modelo gastó su presupuesto razonando) y ofrece la acción que sí corresponde: elegir un modelo que razone menos.
+
+### Cambiado
+- La forma de la petición de prueba se movió del componente de Ajustes a `src/core/ai/providers/`, con tests. Codifica conocimiento del proveedor —"no limitar los tokens"—, así que no pertenecía a la capa de presentación; suelta en el componente, nada impedía que alguien volviera a poner un tope.
+
+### Añadido
+- **La versión se muestra en Ajustes.** Sin esto no había forma de saber, desde el dispositivo, qué build estaba corriendo realmente — y un service worker puede servir uno viejo en silencio, lo que ya costó una vuelta entera persiguiendo un bug que estaba corregido y desplegado.
+
 ## [1.2.7] — las correcciones no llegaban al dispositivo
 
 Un bug ya corregido y desplegado seguía reproduciéndose en el teléfono. No era el fix: era la entrega. El mensaje de error que veía el usuario era literalmente el texto de la versión anterior, lo que probó que el código nuevo nunca llegó a ejecutarse.

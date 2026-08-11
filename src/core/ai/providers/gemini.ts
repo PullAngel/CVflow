@@ -101,12 +101,14 @@ export function extractResponseText(data: GenerateContentBody): string {
   if (text) return text;
 
   const reason = data?.promptFeedback?.blockReason ?? data?.candidates?.[0]?.finishReason;
-  // Even at DEFAULT_MAX_OUTPUT_TOKENS this can still happen with an
-  // unusually long job posting: worth a distinct, actionable message rather
-  // than folding it into the generic "no content" case below.
+  // Distinct, actionable message: the generic "no content (reason:
+  // MAX_TOKENS)" gives the user nothing to act on. Deliberately does NOT
+  // blame the length of the input — this same path fires on the connection
+  // test, where there is no job posting at all, and guessing wrong sends
+  // the user to shorten something that was never the problem.
   if (reason === "MAX_TOKENS") {
     throw new AIProviderError(
-      "Gemini agotó el límite de tokens pensando la respuesta antes de escribirla, probablemente porque la oferta pegada es muy larga. Recorta la oferta a lo esencial (descripción del puesto y requisitos) e intenta de nuevo.",
+      "El modelo consumió todo su presupuesto de tokens razonando, antes de llegar a escribir la respuesta. Elige un modelo que razone menos (las variantes Flash o Lite) en Ajustes; si estabas analizando una oferta muy larga, recórtala a la descripción del puesto y los requisitos.",
       "empty",
     );
   }

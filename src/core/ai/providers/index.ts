@@ -2,7 +2,7 @@
  * Provider registry. Adding a provider = implement AIProvider + add it here.
  * Ollama/OpenAI/Claude/OpenRouter adapters go in this folder (see ROADMAP).
  */
-import type { AIProvider } from "../AIProvider";
+import type { AIProvider, AIRequest } from "../AIProvider";
 import { geminiProvider } from "./gemini";
 
 export const providers: Record<string, AIProvider> = {
@@ -11,6 +11,20 @@ export const providers: Record<string, AIProvider> = {
 
 export const getProvider = (providerId: string): AIProvider =>
   providers[providerId] ?? geminiProvider;
+
+/**
+ * The request behind Settings' "Probar conexión".
+ *
+ * It lives here, not in the component, because its shape encodes provider
+ * knowledge: it must NOT cap `maxOutputTokens`. Every current Gemini model
+ * reasons before answering and bills that reasoning against the same budget
+ * as the visible text, so the old cap of 10 was spent thinking and the test
+ * reported failure for a model that worked perfectly. Cost is unaffected —
+ * billing counts tokens actually produced, and the answer here is one word.
+ */
+export const connectionTestRequest = (): AIRequest => ({
+  messages: [{ role: "user", content: "Responde exactamente: ok" }],
+});
 
 /**
  * Default model for a freshly configured key, chosen from what discovery

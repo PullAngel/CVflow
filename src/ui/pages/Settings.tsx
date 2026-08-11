@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useApp } from "../../state/store";
 import { Field } from "../components/shared";
-import { providers, getProvider, pickDefaultModel } from "../../core/ai/providers";
+import { providers, getProvider, pickDefaultModel, connectionTestRequest } from "../../core/ai/providers";
 import { downloadBackup, importBackup } from "../../core/storage/backup";
 import { AIProviderError } from "../../core/ai/AIProvider";
 import type { AIModelInfo } from "../../core/domain/model";
@@ -74,10 +74,7 @@ export function SettingsPage() {
     setTesting(true);
     setTestMsg("");
     try {
-      await provider.complete(
-        { messages: [{ role: "user", content: "Responde exactamente: ok" }], maxOutputTokens: 10 },
-        { apiKey, model: favorite },
-      );
+      await provider.complete(connectionTestRequest(), { apiKey, model: favorite });
       setTestMsg("✓ Conexión correcta.");
     } catch (e) {
       setTestMsg(e instanceof Error ? e.message : "Error de conexión.");
@@ -213,6 +210,12 @@ export function SettingsPage() {
           Borrar todos los datos
         </button>
       </div>
+
+      <p className="muted small">
+        CVFlow v{__APP_VERSION__} · Si acabas de actualizar y sigues viendo el
+        comportamiento anterior, recarga la página: la versión aquí indicada es
+        la que está corriendo realmente en este dispositivo.
+      </p>
     </div>
   );
 }
