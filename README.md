@@ -54,6 +54,8 @@ No hay ningún modelo fijado en el código: si Google retira o renombra un model
 En **Ajustes → Modo demo** puedes cargar la base ficticia de "Alex Rivera" (QA Engineer) con dos perfiles listos, probar el flujo completo y eliminarlo todo con un clic.
 
 
+> **¿Primera vez?** Sigue [`EMPEZAR.md`](EMPEZAR.md): guía paso a paso para subirlo a un repositorio privado, ejecutarlo y cargar tus datos.
+
 ## Instalarlo en el teléfono
 
 CVFlow es una PWA: no hay tienda de aplicaciones ni instalador. Se publica una vez como sitio estático y se instala desde el navegador. Necesitas una computadora **una sola vez** para compilarlo; después el teléfono es suficiente.
