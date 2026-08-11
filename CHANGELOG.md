@@ -2,6 +2,13 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es/). Versionado [SemVer](https://semver.org/lang/es/).
 
+## [1.2.2] — build roto por un problema conocido de tipos entre Vite y Vitest
+
+`npm run build` falló con un muro de errores `TS2769: No overload matches this call` sobre `vite.config.ts`. Causa: en el Sprint 1 se importó `defineConfig` desde `"vitest/config"` en vez de `"vite"`, para tipar el bloque `test`. En una instalación real, npm puede resolver una copia de `vite` anidada dentro de `node_modules/vitest/` distinta de la del nivel superior; TypeScript entonces trata tipos estructuralmente idénticos (`Plugin<any>`) como incompatibles porque provienen de dos rutas de módulo distintas. Es un problema conocido y documentado por el propio equipo de Vitest, no un error de configuración de esta instalación.
+
+### Corregido
+- `vite.config.ts` vuelve a importar `defineConfig` desde `"vite"`, con una referencia de tipos (`/// <reference types="vitest/config" />`) que añade el campo `test` a `UserConfig` por fusión de declaraciones — el mecanismo que la documentación de Vitest recomienda exactamente para este caso, en vez de importar `defineConfig` desde `"vitest/config"`.
+
 ## [1.2.1] — primer bug encontrado en ejecución real
 
 La primera corrida real de `npm test` (69 tests) encontró un defecto genuino que ninguna revisión por lectura había detectado.

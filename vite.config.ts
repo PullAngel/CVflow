@@ -1,4 +1,24 @@
-import { defineConfig } from "vitest/config";
+/**
+ * This file configures both the app build and the test runner in one place.
+ *
+ * `defineConfig` comes from "vite", not "vitest/config". The latter looks
+ * more direct for typing the `test` field below, but it re-exports Vite's
+ * own types through whatever copy of `vite` got resolved inside vitest's
+ * own dependency tree — which npm may install as a *separate, nested* copy
+ * from the top-level one (e.g. `node_modules/vitest/node_modules/vite`)
+ * when versions drift slightly. TypeScript then treats structurally
+ * identical types (like `Plugin<any>`) as incompatible because they come
+ * from two different resolved module paths, and `vite build` fails with a
+ * wall of "not assignable" errors that have nothing to do with the actual
+ * configuration.
+ *
+ * The triple-slash reference below is Vitest's own documented fix: it
+ * augments Vite's `UserConfig` with the `test` field via declaration
+ * merging, so `defineConfig` from plain "vite" accepts `test` without ever
+ * touching vitest's nested types.
+ */
+/// <reference types="vitest/config" />
+import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import { VitePWA } from "vite-plugin-pwa";
 
