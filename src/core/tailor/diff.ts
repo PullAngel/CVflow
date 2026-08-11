@@ -37,8 +37,20 @@ export interface DiffToken {
  * Split into words while keeping the whitespace attached, so rebuilding the
  * string from the tokens reproduces the original exactly — spacing included.
  */
+/**
+ * Split into words and whitespace as separate tokens, so a word that only
+ * moved position (its trailing space changed, e.g. from end-of-sentence to
+ * mid-sentence) still compares equal to itself.
+ *
+ * The earlier version glued each word to its trailing whitespace
+ * (`"Postman"` at the end of a sentence vs `"Postman "` once more text
+ * follows it are different strings), which made an unrelated word show up
+ * as removed-and-re-added. Splitting whitespace into its own tokens fixes
+ * that: the word matches, and only the whitespace token — invisible to the
+ * reader either way — differs when it does at all.
+ */
 function tokenize(text: string): string[] {
-  return text.match(/\S+\s*/g) ?? [];
+  return text.split(/(\s+)/).filter((t) => t.length > 0);
 }
 
 /**

@@ -2,6 +2,13 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es/). Versionado [SemVer](https://semver.org/lang/es/).
 
+## [1.2.1] — primer bug encontrado en ejecución real
+
+La primera corrida real de `npm test` (69 tests) encontró un defecto genuino que ninguna revisión por lectura había detectado.
+
+### Corregido
+- **Diff a nivel de palabra marcaba palabras sin cambios como modificadas.** El tokenizador pegaba cada palabra con su espacio siguiente, así que una palabra que solo cambiaba de posición en la frase (de ser la última, sin espacio detrás, a quedar en medio, con espacio detrás) se convertía en un token literalmente distinto y se mostraba como quitada y vuelta a agregar. Ejemplo real: al aceptar una propuesta que añadía texto después de "Postman", la palabra "Postman" en sí aparecía tachada aunque no había cambiado. Se separaron palabras y espacios en tokens independientes; ahora una palabra solo se marca como cambiada si realmente cambió.
+
 ## [1.2.0] — Sprint 2: flujo crítico
 
 ### Añadido
