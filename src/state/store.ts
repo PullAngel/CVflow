@@ -1,0 +1,477 @@
+/**
+ * App store (Zustand + Immer). Thin coordination layer between UI, storage
+ * and the tailor pipeline. Contains no business rules — those live in
+ * src/core, which stays free of React, DOM and storage concerns.
+ *
+ * Immer is used deliberately: session and snapshot updates are deeply
+ * nested, and hand-written spread chains (`{...a, b:{...a.b, c:{...}}}`) are
+ * a classic source of silent bugs when one level is forgotten. Recipes here
+ * read as mutations but produce immutable updates.
+ */
+import { create } from "zustand";
+import { immer } from "zustand/middleware/immer";
+import {
+  id, JobPostingSchema, ProfessionalBaseSchema, SettingsSchema,
+  type ChangeProposal, type CompanionDocs, type JobPosting,
+  type Profile, type ProfessionalBase, type ResumeSnapshot, type Settings,
+  type TailorSession, type TailorStep, type Version,
+} from "../core/domain/model";
+import { AIProviderError } from "../core/ai/AIProvider";
+import * as store from "../core/storage/db";
+import { buildItemCatalog, buildResume } from "../core/tailor/buildResume";
+import { applyProposals, withAutoAcceptance } from "../core/tailor/proposals";
+import { analyzeJob, generateCompanionDocs, proposeChanges } from "../core/tailor/pipeline";
+import { buildDemoBase, buildDemoProfiles } from "../core/demo/demoData";
+
+export type { TailorStep };
+
+/**
+ * Persisted session plus transient runtime flags. `busy` and `error` are
+ * intentionally excluded from what gets written to disk: a restored session
+ * is never in flight, and reviving a stale error would confuse the user.
+ */
+export interface SessionState extends TailorSession {
+  busy: boolean;
+  error: string;
+}
+
+const emptyJob = (): JobPosting =>
+  JobPostingSchema.parse({ id: id(), rawText: "", createdAt: Date.now() });
+
+const emptySession = (): SessionState => ({
+  step: "input", job: emptyJob(), analysis: null, proposals: [], discarded: [],
+  baseSnapshot: null, finalSnapshot: null, companion: null,
+  profileId: "", updatedAt: 0, busy: false, error: "",
+});
+
+/** Strip runtime-only fields before persisting. */
+export const persistableSession = (s: SessionState): TailorSession => {
+  const { busy: _busy, error: _error, ...persistable } = s;
+  return persistable;
+};
+
+/** A session worth restoring — anything the user would hate to retype. */
+export const isSessionWorthKeeping = (s: SessionState): boolean =>
+  s.job.rawText.trim().length > 0 || s.finalSnapshot !== null || s.proposals.length > 0;
+
+interface AppState {
+  ready: boolean;
+  base: ProfessionalBase;
+  profiles: Profile[];
+  versions: Version[];
+  settings: Settings;
+  selectedProfileId: string;
+  session: SessionState;
+  /** True when a restored session was picked up on startup. */
+  sessionRestored: boolean;
+
+  init(): Promise<void>;
+  setBase(base: ProfessionalBase): Promise<void>;
+  saveProfile(p: Profile): Promise<void>;
+  removeProfile(profileId: string): Promise<void>;
+  selectProfile(profileId: string): Promise<void>;
+  setSettings(s: Settings): Promise<void>;
+
+  loadDemo(): Promise<void>;
+  removeDemo(): Promise<void>;
+
+  startAnalysis(): Promise<void>;
+  startManual(): void;
+  cancelAnalysis(): void;
+  answerQuestions(answers: string): Promise<void>;
+  setProposalStatus(proposalId: string, status: ChangeProposal["status"], editedAfter?: string): void;
+  setAllProposals(status: ChangeProposal["status"]): void;
+  applyAccepted(): void;
+  updateFinalSnapshot(s: ResumeSnapshot): void;
+  buildCompanion(): Promise<void>;
+  saveCurrentVersion(label?: string): Promise<void>;
+  deleteVersion(versionId: string): Promise<void>;
+  restoreVersion(v: Version): void;
+  resetSession(): Promise<void>;
+  dismissRestoreNotice(): void;
+  setSessionStep(step: TailorStep): void;
+  wipeEverything(): Promise<void>;
+  updateSessionJob(patch: Partial<JobPosting>): void;
+}
+
+export const useApp = create<AppState>()(immer((set, get) => {
+  /**
+   * In-flight request handle. Kept outside the store because an
+   * AbortController is a mutable, non-serialisable resource — putting it in
+   * state would break Immer's structural sharing and the session snapshot.
+   */
+  let inFlight: AbortController | null = null;
+  /**
+   * Whether the current abort came from the user pressing "Cancelar".
+   * This cannot be inferred from `signal.aborted`: the request deadline
+   * aborts the very same signal, so treating "aborted" as "cancelled" would
+   * silently swallow a genuine 60-second timeout and leave the user staring
+   * at a screen that looks frozen.
+   */
+  let userCancelled = false;
+
+  /**
+   * Shared AI-failure handler. If the favorite model was retired by the
+   * vendor, forget it and invalidate the discovery cache so Settings
+   * re-discovers automatically — the app never stays broken because a
+   * vendor renamed a model.
+   */
+  const aiFail = async (e: unknown): Promise<string> => {
+    if (e instanceof AIProviderError && e.code === "model-unavailable") {
+      const settings = get().settings;
+      const providerId = settings.aiProviderId;
+      const { [providerId]: _fav, ...favoriteModels } = settings.favoriteModels;
+      const { [providerId]: _cache, ...discoveredModels } = settings.discoveredModels;
+      const next = { ...settings, favoriteModels, discoveredModels };
+      await store.saveSettings(next);
+      set((s) => { s.settings = next; });
+      return e.message;
+    }
+    // A cancelled request is a user decision, not an error to report.
+    if (userCancelled) return "";
+    return e instanceof Error ? e.message : "Error inesperado.";
+  };
+
+  const activeProfile = (): Profile | undefined =>
+    get().profiles.find((p) => p.id === get().selectedProfileId);
+
+  return {
+    ready: false,
+    base: ProfessionalBaseSchema.parse({}),
+    profiles: [],
+    versions: [],
+    settings: SettingsSchema.parse({}),
+    selectedProfileId: "",
+    session: emptySession(),
+    sessionRestored: false,
+
+    async init() {
+      const [base, profiles, versions, settings, saved] = await Promise.all([
+        store.loadBase(), store.listProfiles(), store.listVersions(),
+        store.loadSettings(), store.loadSession(),
+      ]);
+      // Preselect the profile the user last tailored with; fall back to the
+      // first one so a fresh install still lands somewhere sensible.
+      const remembered = profiles.some((p) => p.id === settings.lastProfileId)
+        ? settings.lastProfileId
+        : profiles[0]?.id ?? "";
+      const restorable = saved
+        && (saved.profileId === "" || profiles.some((p) => p.id === saved.profileId));
+
+      set((s) => {
+        s.base = base;
+        s.profiles = profiles;
+        s.versions = versions;
+        s.settings = settings;
+        s.selectedProfileId = restorable && saved!.profileId ? saved!.profileId : remembered;
+        s.session = restorable ? { ...saved!, busy: false, error: "" } : emptySession();
+        s.sessionRestored = Boolean(restorable) && isSessionWorthKeeping(s.session);
+        s.ready = true;
+      });
+      // A session referencing a profile that no longer exists is unusable.
+      if (saved && !restorable) await store.clearSession();
+    },
+
+    async setBase(base) {
+      await store.saveBase(base);
+      set((s) => { s.base = { ...base, updatedAt: Date.now() }; });
+    },
+
+    async saveProfile(p) {
+      await store.saveProfile(p);
+      const profiles = await store.listProfiles();
+      set((s) => {
+        s.profiles = profiles;
+        if (!s.selectedProfileId) s.selectedProfileId = p.id;
+      });
+    },
+
+    async removeProfile(profileId) {
+      await store.deleteProfile(profileId);
+      const [profiles, versions] = await Promise.all([store.listProfiles(), store.listVersions()]);
+      set((s) => {
+        s.profiles = profiles;
+        s.versions = versions;
+        if (s.selectedProfileId === profileId) s.selectedProfileId = profiles[0]?.id ?? "";
+      });
+    },
+
+    async selectProfile(profileId) {
+      set((s) => { s.selectedProfileId = profileId; });
+      const settings = { ...get().settings, lastProfileId: profileId };
+      await store.saveSettings(settings);
+      set((s) => { s.settings = settings; });
+    },
+
+    async setSettings(next) {
+      await store.saveSettings(next);
+      set((s) => { s.settings = next; });
+    },
+
+    async loadDemo() {
+      await store.saveBase(buildDemoBase());
+      for (const p of buildDemoProfiles()) await store.saveProfile(p);
+      const settings = { ...get().settings, demoLoaded: true };
+      await store.saveSettings(settings);
+      const [base, profiles] = await Promise.all([store.loadBase(), store.listProfiles()]);
+      set((s) => {
+        s.base = base;
+        s.profiles = profiles;
+        s.settings = settings;
+        s.selectedProfileId = profiles[0]?.id ?? "";
+      });
+    },
+
+    async removeDemo() {
+      await store.wipeAllData();
+      const { apiKeys, aiProviderId, favoriteModels, discoveredModels } = get().settings;
+      const settings = SettingsSchema.parse({ apiKeys, aiProviderId, favoriteModels, discoveredModels });
+      await store.saveSettings(settings);
+      set((s) => {
+        s.base = ProfessionalBaseSchema.parse({});
+        s.profiles = [];
+        s.versions = [];
+        s.settings = settings;
+        s.selectedProfileId = "";
+        s.session = emptySession();
+        s.sessionRestored = false;
+      });
+    },
+
+    updateSessionJob(patch) {
+      set((s) => { Object.assign(s.session.job, patch); });
+    },
+
+    /**
+     * Manual mode: resolve the résumé straight from base + profile rules and
+     * jump to editing. No API key, no network, no proposals — the guaranteed
+     * floor of usefulness when the AI is unavailable or unwanted.
+     */
+    startManual() {
+      const profile = activeProfile();
+      if (!profile) return;
+      const snapshot = buildResume(get().base, profile);
+      set((s) => {
+        s.session.baseSnapshot = snapshot;
+        s.session.finalSnapshot = structuredClone(snapshot);
+        s.session.proposals = [];
+        s.session.discarded = [];
+        s.session.analysis = null;
+        s.session.profileId = profile.id;
+        s.session.step = "edit";
+        s.session.error = "";
+        s.session.busy = false;
+      });
+    },
+
+    cancelAnalysis() {
+      userCancelled = true;
+      inFlight?.abort();
+      set((s) => {
+        s.session.busy = false;
+        s.session.error = "";
+        if (s.session.step === "analyzing") s.session.step = "input";
+      });
+    },
+
+    async startAnalysis() {
+      const profile = activeProfile();
+      if (!profile) return;
+      const controller = new AbortController();
+      inFlight = controller;
+      userCancelled = false;
+      set((s) => {
+        s.session.busy = true;
+        s.session.error = "";
+        s.session.step = "analyzing";
+        s.session.profileId = profile.id;
+      });
+      try {
+        const { base, settings, session } = get();
+        const analysis = await analyzeJob(session.job, base, profile, settings, controller.signal);
+        const baseSnapshot = buildResume(base, profile);
+        baseSnapshot.atsKeywords = analysis.atsKeywords;
+
+        if (analysis.questions.length > 0) {
+          set((s) => {
+            s.session.analysis = analysis;
+            s.session.baseSnapshot = baseSnapshot;
+            s.session.busy = false;
+            s.session.step = "questions";
+          });
+          return;
+        }
+        const { proposals, discarded } = await proposeChanges(
+          baseSnapshot, analysis, profile, base, settings, "", controller.signal,
+        );
+        set((s) => {
+          s.session.analysis = analysis;
+          s.session.baseSnapshot = baseSnapshot;
+          s.session.proposals = withAutoAcceptance(proposals, settings.reviewAllProposals);
+          s.session.discarded = discarded;
+          s.session.busy = false;
+          s.session.step = "review";
+        });
+      } catch (e) {
+        const error = await aiFail(e);
+        set((s) => {
+          s.session.busy = false;
+          s.session.step = "input";
+          s.session.error = error;
+        });
+      } finally {
+        if (inFlight === controller) inFlight = null;
+      }
+    },
+
+    async answerQuestions(answers) {
+      const profile = activeProfile();
+      const { base, settings, session } = get();
+      if (!profile || !session.analysis || !session.baseSnapshot) return;
+      const controller = new AbortController();
+      inFlight = controller;
+      userCancelled = false;
+      set((s) => { s.session.busy = true; s.session.error = ""; });
+      try {
+        const { proposals, discarded } = await proposeChanges(
+          session.baseSnapshot, session.analysis, profile, base, settings, answers, controller.signal,
+        );
+        set((s) => {
+          s.session.proposals = withAutoAcceptance(proposals, settings.reviewAllProposals);
+          s.session.discarded = discarded;
+          s.session.busy = false;
+          s.session.step = "review";
+        });
+      } catch (e) {
+        const error = await aiFail(e);
+        set((s) => { s.session.busy = false; s.session.error = error; });
+      } finally {
+        if (inFlight === controller) inFlight = null;
+      }
+    },
+
+    setProposalStatus(proposalId, status, editedAfter) {
+      set((s) => {
+        const p = s.session.proposals.find((x) => x.id === proposalId);
+        if (!p) return;
+        p.status = status;
+        if (editedAfter !== undefined) p.after = editedAfter;
+      });
+    },
+
+    setAllProposals(status) {
+      set((s) => { for (const p of s.session.proposals) p.status = status; });
+    },
+
+    applyAccepted() {
+      const profile = activeProfile();
+      const { session, base } = get();
+      if (!session.baseSnapshot || !profile) return;
+      const catalog = buildItemCatalog(base, profile);
+      const finalSnapshot = applyProposals(session.baseSnapshot, session.proposals, catalog);
+      set((s) => {
+        s.session.finalSnapshot = finalSnapshot;
+        s.session.step = "edit";
+      });
+    },
+
+    updateFinalSnapshot(snapshot) {
+      set((s) => { s.session.finalSnapshot = snapshot; });
+    },
+
+    async buildCompanion() {
+      const profile = activeProfile();
+      const { base, settings, session } = get();
+      if (!profile || !session.finalSnapshot || !session.analysis) return;
+      const controller = new AbortController();
+      inFlight = controller;
+      userCancelled = false;
+      set((s) => { s.session.busy = true; s.session.error = ""; });
+      try {
+        const companion: CompanionDocs = await generateCompanionDocs(
+          session.finalSnapshot, session.analysis, session.job, profile, base, settings, controller.signal,
+        );
+        set((s) => { s.session.companion = companion; s.session.busy = false; });
+      } catch (e) {
+        const error = await aiFail(e);
+        set((s) => { s.session.busy = false; s.session.error = error; });
+      } finally {
+        if (inFlight === controller) inFlight = null;
+      }
+    },
+
+    async saveCurrentVersion(label) {
+      const profile = activeProfile();
+      const session = get().session;
+      if (!profile || !session.finalSnapshot) return;
+      const version: Version = {
+        id: id(),
+        profileId: profile.id,
+        profileName: profile.name,
+        jobCompany: session.job.company,
+        jobTitle: session.analysis?.roleTitle ?? "",
+        label: label || `${profile.name}${session.job.company ? ` · ${session.job.company}` : ""}`,
+        createdAt: Date.now(),
+        snapshot: session.finalSnapshot,
+        analysis: session.analysis,
+        proposals: session.proposals,
+      };
+      await store.saveVersion(version);
+      const versions = await store.listVersions();
+      set((s) => { s.versions = versions; });
+    },
+
+    async deleteVersion(versionId) {
+      await store.deleteVersion(versionId);
+      const versions = await store.listVersions();
+      set((s) => { s.versions = versions; });
+    },
+
+    restoreVersion(v) {
+      set((s) => {
+        if (v.profileId) s.selectedProfileId = v.profileId;
+        s.session = {
+          ...emptySession(),
+          step: "edit",
+          analysis: v.analysis,
+          proposals: v.proposals,
+          baseSnapshot: v.snapshot,
+          finalSnapshot: structuredClone(v.snapshot),
+          job: { ...emptyJob(), company: v.jobCompany },
+          profileId: v.profileId,
+        };
+        s.sessionRestored = false;
+      });
+    },
+
+    setSessionStep(step) {
+      set((s) => { s.session.step = step; });
+    },
+
+    dismissRestoreNotice() {
+      set((s) => { s.sessionRestored = false; });
+    },
+
+    async resetSession() {
+      userCancelled = true;
+      inFlight?.abort();
+      await store.clearSession();
+      set((s) => { s.session = emptySession(); s.sessionRestored = false; });
+    },
+
+    async wipeEverything() {
+      await store.wipeAllData();
+      const settings = SettingsSchema.parse({});
+      await store.saveSettings(settings);
+      set((s) => {
+        s.base = ProfessionalBaseSchema.parse({});
+        s.profiles = [];
+        s.versions = [];
+        s.settings = settings;
+        s.selectedProfileId = "";
+        s.session = emptySession();
+        s.sessionRestored = false;
+      });
+    },
+  };
+}));

@@ -1,0 +1,236 @@
+/* CVFlow — design tokens & global styles.
+   Direction: dark tool chrome (Linear/Obsidian lineage), one light "paper"
+   surface for the document, muted teal reserved for interaction.
+   System fonts by choice: instant paint on mid-range Android. */
+
+:root {
+  --bg: #0e1013;
+  --surface: #16191e;
+  --surface-2: #1d2127;
+  --border: #262b33;
+  --text: #e8eaed;
+  --muted: #8a919e;
+  --accent: #4cc2a9;
+  --accent-ink: #06251e;
+  --danger: #e5717a;
+  --diff-add-bg: #12251d;
+  --diff-add: #7ddba5;
+  --diff-del-bg: #2a171a;
+  --diff-del: #e59aa1;
+  --paper: #f7f5f0;
+  --paper-ink: #1d1d1b;
+  --paper-muted: #6b6b66;
+  --radius: 10px;
+  --font: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --mono: ui-monospace, SFMono-Regular, "Cascadia Mono", Menlo, Consolas, monospace;
+}
+
+* { box-sizing: border-box; }
+html, body, #root { height: 100%; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font);
+  font-size: 15px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1, h2, h3 { line-height: 1.2; margin: 0 0 .5rem; letter-spacing: -0.015em; }
+h1 { font-size: 1.35rem; font-weight: 650; }
+h2 { font-size: 1.05rem; font-weight: 600; }
+h3 { font-size: .95rem; font-weight: 600; }
+p { margin: 0 0 .75rem; }
+a { color: var(--accent); text-decoration: none; }
+
+/* ---------- shell ---------- */
+.shell { display: flex; flex-direction: column; min-height: 100dvh; }
+.shell-main { flex: 1; padding: 16px 16px 88px; max-width: 860px; width: 100%; margin: 0 auto; }
+.tabbar {
+  position: fixed; inset: auto 0 0 0; display: flex; z-index: 20;
+  background: color-mix(in srgb, var(--surface) 92%, transparent);
+  backdrop-filter: blur(12px);
+  border-top: 1px solid var(--border);
+  padding-bottom: env(safe-area-inset-bottom);
+}
+.tabbar button {
+  flex: 1; background: none; border: 0; color: var(--muted);
+  font: 600 .72rem var(--font); padding: 10px 4px 8px; cursor: pointer;
+  display: flex; flex-direction: column; align-items: center; gap: 3px;
+}
+.tabbar button .glyph { font-size: 1.05rem; line-height: 1; }
+.tabbar button.active { color: var(--accent); }
+
+@media (min-width: 900px) {
+  .shell { flex-direction: row; }
+  .tabbar {
+    position: sticky; top: 0; inset: auto; height: 100dvh; width: 200px;
+    flex-direction: column; justify-content: flex-start; gap: 4px;
+    border-top: 0; border-right: 1px solid var(--border); padding: 20px 10px;
+  }
+  .tabbar .brand { font: 700 1rem var(--font); color: var(--text); padding: 0 10px 16px; letter-spacing: -0.02em; }
+  .tabbar button { flex: 0 0 auto; flex-direction: row; gap: 10px; font-size: .85rem; padding: 9px 10px; border-radius: 8px; }
+  .tabbar button.active { background: var(--surface-2); }
+  .shell-main { padding: 28px 32px 60px; }
+}
+@media (max-width: 899px) { .tabbar .brand { display: none; } }
+
+/* ---------- primitives ---------- */
+.card {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: var(--radius); padding: 14px 16px; margin-bottom: 12px;
+}
+.row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.spread { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.muted { color: var(--muted); font-size: .85rem; }
+.small { font-size: .8rem; }
+.stack > * + * { margin-top: 10px; }
+
+label.field { display: block; margin-bottom: 10px; }
+label.field > span { display: block; font-size: .78rem; color: var(--muted); margin-bottom: 4px; }
+input, textarea, select {
+  width: 100%; background: var(--surface-2); color: var(--text);
+  border: 1px solid var(--border); border-radius: 8px;
+  padding: 9px 11px; font: inherit; font-size: .92rem;
+}
+input:focus-visible, textarea:focus-visible, select:focus-visible, button:focus-visible {
+  outline: 2px solid var(--accent); outline-offset: 1px;
+}
+textarea { resize: vertical; min-height: 88px; }
+
+.btn {
+  display: inline-flex; align-items: center; gap: 6px; cursor: pointer;
+  border-radius: 8px; border: 1px solid var(--border);
+  background: var(--surface-2); color: var(--text);
+  font: 600 .88rem var(--font); padding: 9px 14px;
+}
+.btn:hover { border-color: #39414c; }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.btn.danger { color: var(--danger); }
+.btn.ghost { background: none; border-color: transparent; color: var(--muted); }
+.btn:disabled { opacity: .5; cursor: default; }
+.btn.block { width: 100%; justify-content: center; }
+
+.chip {
+  display: inline-block; font-size: .74rem; padding: 2px 9px;
+  border-radius: 99px; border: 1px solid var(--border);
+  background: var(--surface-2); color: var(--muted); margin: 0 6px 6px 0;
+}
+.chip.ok { color: var(--diff-add); border-color: #1f4a35; }
+.chip.miss { color: var(--diff-del); border-color: #57323a; }
+
+.error { color: var(--danger); font-size: .85rem; margin: 8px 0; }
+
+/* ---------- proposal diff cards (signature) ---------- */
+.proposal { border-left: 3px solid var(--border); transition: border-color .15s; }
+.proposal.accepted { border-left-color: var(--accent); }
+.proposal.rejected { opacity: .45; }
+.proposal .kind {
+  font: 600 .68rem var(--mono); text-transform: uppercase; letter-spacing: .06em;
+  color: var(--muted);
+}
+.diff { font-size: .84rem; border-radius: 8px; overflow: hidden; margin-top: 8px; }
+.diff .del { background: var(--diff-del-bg); color: var(--diff-del); padding: 6px 10px; }
+.diff .add { background: var(--diff-add-bg); color: var(--diff-add); padding: 6px 10px; }
+.diff .del::before { content: "− "; opacity: .7; }
+.diff .add::before { content: "+ "; opacity: .7; }
+.diff .same { padding: 2px 10px; color: var(--muted); }
+
+/* ---------- paper preview (signature) ---------- */
+.paper {
+  background: var(--paper); color: var(--paper-ink);
+  border-radius: 6px; padding: 26px 26px 30px;
+  box-shadow: 0 1px 0 rgba(0,0,0,.5), 0 12px 32px rgba(0,0,0,.45);
+  font-size: .86rem; line-height: 1.45;
+}
+.paper h1 { font-size: 1.35rem; margin-bottom: 0; color: var(--paper-ink); }
+.paper .p-head { color: var(--paper-muted); font-size: .8rem; margin-bottom: 2px; }
+.paper h2 {
+  font-size: .82rem; text-transform: uppercase; letter-spacing: .08em;
+  border-bottom: 1px solid #ddd9d0; padding-bottom: 3px; margin: 16px 0 6px;
+}
+.paper h3 { font-size: .88rem; margin: 8px 0 0; }
+.paper .p-sub { color: var(--paper-muted); font-size: .76rem; margin-bottom: 2px; }
+.paper ul { margin: 3px 0 6px; padding-left: 18px; }
+.paper li { margin-bottom: 2px; }
+.paper .p-meta { color: var(--paper-muted); font-size: .76rem; font-style: italic; }
+
+/* ---------- misc ---------- */
+.steps { display: flex; gap: 6px; margin-bottom: 14px; }
+.steps span { flex: 1; height: 3px; border-radius: 2px; background: var(--surface-2); }
+.steps span.done { background: var(--accent); }
+
+.spinner {
+  width: 22px; height: 22px; border-radius: 50%;
+  border: 2px solid var(--border); border-top-color: var(--accent);
+  animation: spin .8s linear infinite; margin: 0 auto;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .spinner { animation-duration: 2s; } }
+
+.modal-backdrop {
+  position: fixed; inset: 0; background: rgba(0,0,0,.6); z-index: 40;
+  display: flex; align-items: flex-end; justify-content: center;
+}
+.modal {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: 14px 14px 0 0; padding: 18px; width: 100%; max-width: 560px;
+  max-height: 85dvh; overflow: auto;
+}
+@media (min-width: 700px) {
+  .modal-backdrop { align-items: center; }
+  .modal { border-radius: 14px; }
+}
+
+.empty { text-align: center; color: var(--muted); padding: 36px 12px; }
+.empty .glyph { font-size: 1.8rem; display: block; margin-bottom: 8px; }
+
+details.section { border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); margin-bottom: 10px; }
+details.section > summary {
+  cursor: pointer; padding: 12px 16px; font-weight: 600; font-size: .92rem;
+  list-style: none; display: flex; justify-content: space-between; align-items: center;
+}
+details.section > summary::after { content: "+"; color: var(--muted); }
+details.section[open] > summary::after { content: "–"; }
+details.section > .inner { padding: 0 16px 14px; border-top: 1px solid var(--border); padding-top: 12px; }
+
+/* ---- word-level diff (proposal review) ------------------------------------ */
+/* Only the changed words are tinted, so the eye lands on the difference
+   instead of re-reading an identical sentence twice. */
+.worddiff { margin: 0; line-height: 1.55; font-size: .9rem; }
+.worddiff .add-w {
+  background: rgba(76, 194, 169, .22);
+  color: var(--text);
+  border-radius: 3px;
+  padding: 1px 2px;
+}
+.worddiff .del-w {
+  background: rgba(226, 106, 106, .18);
+  color: var(--muted);
+  text-decoration: line-through;
+  border-radius: 3px;
+  padding: 1px 2px;
+}
+
+/* ---- compatibility score --------------------------------------------------- */
+.score { display: flex; align-items: center; gap: 10px; }
+.score-value { font-size: 1.5rem; font-weight: 700; line-height: 1; }
+.score-bar {
+  flex: 1; height: 6px; border-radius: 999px;
+  background: var(--surface-2); overflow: hidden;
+}
+.score-bar > span { display: block; height: 100%; border-radius: 999px; }
+.score.high .score-value, .score.high .score-bar > span { color: var(--accent); background-color: var(--accent); }
+.score.medium .score-value, .score.medium .score-bar > span { color: #d9a441; background-color: #d9a441; }
+.score.low .score-value, .score.low .score-bar > span { color: #e26a6a; background-color: #e26a6a; }
+.score-value { background: none !important; }
+
+/* ---- length meter ---------------------------------------------------------- */
+.length-meter { display: flex; align-items: center; gap: 8px; font-size: .8rem; }
+.length-meter .bar {
+  flex: 1; height: 4px; border-radius: 999px; background: var(--surface-2); overflow: hidden;
+}
+.length-meter .bar > span { display: block; height: 100%; background: var(--accent); border-radius: 999px; }
+.length-meter.over .bar > span { background: #e26a6a; }
+.length-meter.over { color: #e26a6a; }

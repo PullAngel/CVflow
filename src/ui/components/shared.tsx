@@ -1,0 +1,155 @@
+import { useState, type ReactNode } from "react";
+import type { ChangeProposal, ResumeSnapshot } from "../../core/domain/model";
+import { diffWords } from "../../core/tailor/diff";
+import { proposalRisk } from "../../core/tailor/proposals";
+
+/* ------------------------------ form helpers ------------------------------ */
+
+export function Field(props: {
+  label: string; value: string; onChange: (v: string) => void;
+  textarea?: boolean; placeholder?: string; type?: string; onBlur?: () => void;
+}) {
+  const { label, value, onChange, textarea, placeholder, type, onBlur } = props;
+  return (
+    <label className="field">
+      <span>{label}</span>
+      {textarea
+        ? <textarea value={value} placeholder={placeholder} onBlur={onBlur} onChange={(e) => onChange(e.target.value)} />
+        : <input type={type ?? "text"} value={value} placeholder={placeholder} onBlur={onBlur} onChange={(e) => onChange(e.target.value)} />}
+    </label>
+  );
+}
+
+export function Modal(props: { title: string; onClose: () => void; children: ReactNode }) {
+  return (
+    <div className="modal-backdrop" onClick={props.onClose}>
+      <div className="modal" role="dialog" aria-modal="true" aria-label={props.title} onClick={(e) => e.stopPropagation()}>
+        <div className="spread" style={{ marginBottom: 12 }}>
+          <h2>{props.title}</h2>
+          <button className="btn ghost" onClick={props.onClose} aria-label="Cerrar">✕</button>
+        </div>
+        {props.children}
+      </div>
+    </div>
+  );
+}
+
+/* --------------------------- paper résumé preview -------------------------- */
+
+export function PaperPreview({ s }: { s: ResumeSnapshot }) {
+  return (
+    <div className="paper">
+      <h1>{s.fullName || "—"}</h1>
+      {s.headline && <div className="p-head">{s.headline}</div>}
+      {(s.contactLine || s.links.length > 0) && (
+        <div className="p-head">
+          {[s.contactLine, ...s.links.map((l) => l.url)].filter(Boolean).join("  ·  ")}
+        </div>
+      )}
+      {s.sections.map((sec) => (
+        <section key={sec.sectionId}>
+          <h2>{sec.title}</h2>
+          {sec.inline.length > 0 && <div>{sec.inline.join(" · ")}</div>}
+          {sec.items.map((item) => (
+            <div key={item.id}>
+              {item.title && <h3>{item.title}</h3>}
+              {item.subtitle && <div className="p-sub">{item.subtitle}</div>}
+              {item.body && <div>{item.body}</div>}
+              {item.bullets.length > 0 && <ul>{item.bullets.map((b, i) => <li key={i}>{b}</li>)}</ul>}
+              {item.meta && <div className="p-meta">{item.meta}</div>}
+            </div>
+          ))}
+        </section>
+      ))}
+    </div>
+  );
+}
+
+/* ------------------------- proposal (changelog) card ----------------------- */
+
+const KIND_LABEL: Record<ChangeProposal["kind"], string> = {
+  "rewrite-summary": "resumen", "rewrite-item": "reescritura", "reorder-skills": "orden · skills",
+  "reorder-sections": "orden · secciones", "include-item": "incluir", "exclude-item": "excluir",
+  "trim-item": "recorte",
+};
+
+/**
+ * A rewrite shown as one paragraph with only the changed words highlighted,
+ * instead of the old text and the new text stacked in full. The user reads
+ * the difference, not the same sentence twice.
+ */
+function WordDiff({ before, after }: { before: string; after: string }) {
+  const tokens = diffWords(before, after);
+  return (
+    <div className="diff">
+      <p className="worddiff">
+        {tokens.map((t, i) => (
+          <span key={i} className={t.type === "added" ? "add-w" : t.type === "removed" ? "del-w" : undefined}>
+            {t.text}
+          </span>
+        ))}
+      </p>
+    </div>
+  );
+}
+
+export function ProposalCard(props: {
+  p: ChangeProposal;
+  onStatus: (status: ChangeProposal["status"], editedAfter?: string) => void;
+}) {
+  const { p, onStatus } = props;
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState(p.after);
+
+  return (
+    <div className={`card proposal ${p.status === "rejected" ? "rejected" : ""} ${p.status !== "pending" && p.status !== "rejected" ? "accepted" : ""}`}>
+      <div className="spread">
+        <span className="row" style={{ gap: 6 }}>
+          <span className="kind">{KIND_LABEL[p.kind]}</span>
+          {proposalRisk(p.kind) === "low" && (
+            <span className="kind" title="Solo cambia el orden: no altera ningún dato, por eso viene aceptado.">
+              sin riesgo
+            </span>
+          )}
+        </span>
+        {p.status !== "pending" && (
+          <span className="kind">{p.status === "rejected" ? "rechazado" : p.status === "edited" ? "editado" : "aceptado"}</span>
+        )}
+      </div>
+      <div style={{ margin: "4px 0 2px", fontWeight: 600, fontSize: ".92rem" }}>{p.description}</div>
+      {p.reason && <div className="muted small">{p.reason}</div>}
+
+      {(p.before || p.after) && !editing && (
+        p.before && p.after
+          ? <WordDiff before={p.before} after={p.after} />
+          : (
+            <div className="diff">
+              {p.before && <div className="del">{p.before}</div>}
+              {p.after && <div className="add">{p.after}</div>}
+            </div>
+          )
+      )}
+      {p.orderedList.length > 0 && (
+        <div className="diff"><div className="add">{p.orderedList.join(" · ")}</div></div>
+      )}
+
+      {editing && (
+        <div style={{ marginTop: 8 }}>
+          <textarea value={draft} onChange={(e) => setDraft(e.target.value)} />
+          <div className="row" style={{ marginTop: 8 }}>
+            <button className="btn primary" onClick={() => { onStatus("edited", draft); setEditing(false); }}>Guardar edición</button>
+            <button className="btn ghost" onClick={() => setEditing(false)}>Cancelar</button>
+          </div>
+        </div>
+      )}
+
+      {!editing && (
+        <div className="row" style={{ marginTop: 10 }}>
+          <button className="btn" onClick={() => onStatus("accepted")} disabled={p.status === "accepted"}>✓ Aceptar</button>
+          <button className="btn" onClick={() => onStatus("rejected")} disabled={p.status === "rejected"}>✕ Rechazar</button>
+          {p.after && <button className="btn ghost" onClick={() => { setDraft(p.after); setEditing(true); }}>Editar</button>}
+        </div>
+      )}
+    </div>
+  );
+}

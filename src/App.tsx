@@ -1,0 +1,65 @@
+import { useEffect, useState } from "react";
+import { useApp } from "./state/store";
+import { startSessionAutosave } from "./state/sessionAutosave";
+import { ErrorBoundary } from "./ui/components/ErrorBoundary";
+import { TailorPage } from "./ui/pages/Tailor";
+import { BasePage } from "./ui/pages/BaseEditor";
+import { ProfilesPage } from "./ui/pages/Profiles";
+import { HistoryPage } from "./ui/pages/History";
+import { SettingsPage } from "./ui/pages/Settings";
+
+type Tab = "tailor" | "base" | "profiles" | "history" | "settings";
+
+const TABS: { tab: Tab; label: string; glyph: string }[] = [
+  { tab: "tailor", label: "Adaptar", glyph: "⌁" },
+  { tab: "base", label: "Base", glyph: "◈" },
+  { tab: "profiles", label: "Perfiles", glyph: "▤" },
+  { tab: "history", label: "Historial", glyph: "⧗" },
+  { tab: "settings", label: "Ajustes", glyph: "⚙" },
+];
+
+export default function App() {
+  // Fine-grained subscriptions: this shell only re-renders when readiness
+  // changes, never when the user types into the job description.
+  const ready = useApp((s) => s.ready);
+  const init = useApp((s) => s.init);
+  const [tab, setTab] = useState<Tab>("tailor");
+
+  useEffect(() => {
+    void init();
+    return startSessionAutosave();
+  }, [init]);
+
+  if (!ready) return null;
+
+  return (
+    <div className="shell">
+      <nav className="tabbar" aria-label="Navegación principal">
+        <div className="brand">CVFlow</div>
+        {TABS.map((t) => (
+          <button
+            key={t.tab}
+            className={tab === t.tab ? "active" : ""}
+            aria-current={tab === t.tab ? "page" : undefined}
+            onClick={() => setTab(t.tab)}
+          >
+            <span className="glyph" aria-hidden>{t.glyph}</span>
+            <span>{t.label}</span>
+          </button>
+        ))}
+      </nav>
+      <main className="shell-main">
+        {/* Per-page boundaries: a crash in one view leaves the rest usable. */}
+        {tab === "tailor" && (
+          <ErrorBoundary label="Adaptar"><TailorPage onOpenSettings={() => setTab("settings")} /></ErrorBoundary>
+        )}
+        {tab === "base" && <ErrorBoundary label="Base"><BasePage /></ErrorBoundary>}
+        {tab === "profiles" && <ErrorBoundary label="Perfiles"><ProfilesPage /></ErrorBoundary>}
+        {tab === "history" && (
+          <ErrorBoundary label="Historial"><HistoryPage onRestore={() => setTab("tailor")} /></ErrorBoundary>
+        )}
+        {tab === "settings" && <ErrorBoundary label="Ajustes"><SettingsPage /></ErrorBoundary>}
+      </main>
+    </div>
+  );
+}

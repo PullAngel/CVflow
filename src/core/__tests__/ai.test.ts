@@ -1,0 +1,76 @@
+import { describe, expect, it } from "vitest";
+import { mapGeminiError, mapTransportError, parseModelList } from "../ai/providers/gemini";
+import { extractJson } from "../ai/AIProvider";
+
+describe("mapGeminiError (taxonomía de errores)", () => {
+  const body = (message: string) => ({ error: { message } });
+
+  it("modelo retirado por Google → 'model-unavailable' con mensaje claro, NUNCA 'cuota'", () => {
+    const e = mapGeminiError(400, body("This model is no longer available to new users."), "gemini-2.5-flash");
+    expect(e.code).toBe("model-unavailable");
+    expect(e.message).toContain("gemini-2.5-flash");
+    expect(e.message).toContain("Ajustes");
+    expect(e.message).not.toMatch(/plan gratuito|cuota/i);
+  });
+
+  it("modelo inexistente (404) → 'model-unavailable'", () => {
+    expect(mapGeminiError(404, null, "gemini-x").code).toBe("model-unavailable");
+  });
+
+  it("API key inválida → 'auth' aunque el status sea 400", () => {
+    const e = mapGeminiError(400, body("API key not valid. Please pass a valid API key."), "m");
+    expect(e.code).toBe("auth");
+  });
+
+  it("clasifica 401 / 403 / 429 / 5xx correctamente", () => {
+    expect(mapGeminiError(401, null, "m").code).toBe("auth");
+    expect(mapGeminiError(403, null, "m").code).toBe("forbidden");
+    expect(mapGeminiError(429, null, "m").code).toBe("rate-limit");
+    expect(mapGeminiError(500, null, "m").code).toBe("server");
+    expect(mapGeminiError(503, null, "m").code).toBe("server");
+  });
+
+  it("400 genérico → 'bad-request' incluyendo el mensaje real de Google", () => {
+    const e = mapGeminiError(400, body("Invalid JSON payload"), "m");
+    expect(e.code).toBe("bad-request");
+    expect(e.message).toContain("Invalid JSON payload");
+  });
+
+  it("timeouts y fallos de red se distinguen entre sí", () => {
+    expect(mapTransportError({ name: "TimeoutError" }).code).toBe("timeout");
+    expect(mapTransportError({ name: "AbortError" }).code).toBe("timeout");
+    expect(mapTransportError(new TypeError("fetch failed")).code).toBe("network");
+  });
+});
+
+describe("parseModelList (Model Discovery)", () => {
+  it("filtra solo modelos con generateContent y normaliza ids", () => {
+    const models = parseModelList({
+      models: [
+        { name: "models/gemini-a", displayName: "Gemini A", supportedGenerationMethods: ["generateContent"] },
+        { name: "models/embedding-001", displayName: "Embeddings", supportedGenerationMethods: ["embedContent"] },
+        { name: "models/gemini-b", supportedGenerationMethods: ["generateContent", "countTokens"] },
+      ],
+    });
+    expect(models.map((m) => m.id)).toEqual(["gemini-a", "gemini-b"]);
+    expect(models.find((m) => m.id === "gemini-b")!.label).toBe("gemini-b"); // sin displayName → id
+    expect(models.some((m) => m.id.includes("embedding"))).toBe(false);
+  });
+
+  it("tolera respuestas vacías o malformadas sin lanzar", () => {
+    expect(parseModelList({})).toEqual([]);
+    expect(parseModelList({ models: [{ name: "models/x" }] })).toEqual([]);
+  });
+});
+
+describe("extractJson", () => {
+  it("extrae JSON aunque venga con fences de markdown y texto alrededor", () => {
+    expect(extractJson<{ a: number }>('Claro:\n```json\n{"a": 1}\n```\nListo.')).toEqual({ a: 1 });
+  });
+  it("extrae arrays", () => {
+    expect(extractJson<number[]>("[1,2,3]")).toEqual([1, 2, 3]);
+  });
+  it("lanza cuando no hay JSON", () => {
+    expect(() => extractJson("sin json aquí")).toThrow();
+  });
+});

@@ -1,0 +1,23 @@
+# Dependencias
+node_modules/
+
+# Builds
+dist/
+dev-dist/
+coverage/
+
+# Entorno local — NUNCA subir claves de API
+.env
+.env.*
+!.env.example
+*.local
+
+# Editores y sistema
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+npm-debug.log*

@@ -1,0 +1,171 @@
+/**
+ * Prompt Engine
+ * ─────────────
+ * Builds every prompt dynamically from: selected profile, Professional Base,
+ * job posting, profile rules, ATS rules, language and goal.
+ *
+ * Two hard guarantees live here and nowhere else:
+ *
+ * 1. MINIMAL CONTEXT. `redactBase()` defines exactly which fields may leave
+ *    the device. Phone, salary expectation, private notes and job notes are
+ *    structurally excluded — they simply never enter the prompt.
+ *
+ * 2. TRUTH CONSTRAINT. Every prompt embeds the anti-fabrication contract.
+ *    (A second, local validator re-checks AI output in tailor/validate.ts —
+ *    prompts alone are never trusted.)
+ *
+ * Improving prompts = editing this file. Nothing else changes.
+ */
+import type {
+  JobAnalysis, JobPosting, Profile, ProfessionalBase, ResumeSnapshot,
+} from "../domain/model";
+import type { AIMessage } from "../ai/AIProvider";
+
+/* ------------------------- minimal-context redaction ----------------------- */
+
+/** The ONLY view of the base the AI is ever allowed to see. */
+export function redactBase(base: ProfessionalBase) {
+  return {
+    headline: base.personal.headline,
+    summary: base.personal.summary,
+    experiences: base.experiences.map((e) => ({
+      id: e.id, role: e.role, company: e.company,
+      period: `${e.startDate} → ${e.endDate ?? "actual"}`,
+      summary: e.summary,
+      achievements: e.achievements.map((a) => ({ id: a.id, text: a.text })),
+      technologies: e.technologies,
+    })),
+    projects: base.projects.map((p) => ({
+      id: p.id, name: p.name, role: p.role, description: p.description, technologies: p.technologies,
+    })),
+    education: base.education.map((e) => ({ id: e.id, degree: e.degree, field: e.field, institution: e.institution })),
+    courses: base.courses.map((c) => ({ id: c.id, name: c.name, provider: c.provider, year: c.year })),
+    certifications: base.certifications.map((c) => ({ id: c.id, name: c.name, issuer: c.issuer, year: c.year })),
+    languages: base.languages.map((l) => ({ name: l.name, level: l.level })),
+    skills: base.skills.map((s) => ({ id: s.id, name: s.name, category: s.category, level: s.level, years: s.years })),
+    interests: base.interests,
+    // EXCLUDED on purpose: fullName, email, phone, location, links,
+    // availability, salary, notes (private), job personalNotes.
+  };
+}
+
+const langName = (l: string) => (l === "es" ? "español" : "English");
+
+const TRUTH_CONTRACT = `REGLAS INQUEBRANTABLES:
+- NUNCA inventes experiencia, tecnologías, herramientas, títulos, fechas, métricas ni conocimientos que no estén en la BASE PROFESIONAL.
+- Puedes reordenar, resumir, enfatizar y reformular ÚNICAMENTE contenido existente.
+- Si la oferta pide algo que no está en la base, NO lo agregues: repórtalo como faltante ("missing") o formula una pregunta ("questions").
+- Responde SIEMPRE con JSON válido según el esquema indicado, sin texto adicional.`;
+
+/* --------------------------------- prompts --------------------------------- */
+
+/** Step 1 — analyse the job posting and match it against the base. */
+export function buildAnalysisPrompt(
+  job: JobPosting, base: ProfessionalBase, profile: Profile,
+): AIMessage[] {
+  return [
+    {
+      role: "system",
+      content: `Eres un analista experto en reclutamiento y sistemas ATS.\n${TRUTH_CONTRACT}`,
+    },
+    {
+      role: "user",
+      content: [
+        `Analiza esta oferta laboral y compárala con la base profesional del candidato.`,
+        `Perfil objetivo del candidato: "${profile.name}"${profile.description ? ` — ${profile.description}` : ""}.`,
+        job.company ? `Empresa: ${job.company}` : "",
+        `\n=== OFERTA LABORAL ===\n${job.rawText}`,
+        `\n=== BASE PROFESIONAL (única fuente de verdad) ===\n${JSON.stringify(redactBase(base))}`,
+        `\nDevuelve JSON con este esquema exacto:
+{
+ "detectedLanguage": "es" | "en" | "other",
+ "roleTitle": string, "seniority": string,
+ "hardSkills": string[], "tools": string[], "methodologies": string[], "softSkills": string[],
+ "atsKeywords": string[], "responsibilities": string[], "niceToHave": string[],
+ "matched": string[],   // requisitos que el candidato SÍ cumple según la base
+ "missing": string[],   // requisitos que NO aparecen en la base
+ "questions": string[]  // solo preguntas imprescindibles antes de adaptar el CV; [] si no hay
+}`,
+      ].filter(Boolean).join("\n"),
+    },
+  ];
+}
+
+/** Step 2 — propose reviewable changes over the current resolved snapshot. */
+export function buildProposalPrompt(
+  snapshot: ResumeSnapshot,
+  analysis: JobAnalysis,
+  profile: Profile,
+  userAnswers: string,
+  excludedItems: { id: string; section: string; title: string }[] = [],
+): AIMessage[] {
+  const r = profile.rules;
+  const creativityRule = [
+    "Nivel 0: solo reordenar, recortar y priorizar. No reformules frases.",
+    "Nivel 1: reformulación ligera manteniendo hechos y cifras intactos.",
+    "Nivel 2: reformulación libre del estilo; hechos, cifras y tecnologías intactos.",
+  ][r.creativity];
+
+  return [
+    {
+      role: "system",
+      content: `Eres un experto en redacción de CVs optimizados para ATS.\n${TRUTH_CONTRACT}
+- NO apliques cambios: PROPONLOS. Cada propuesta debe ser autocontenida, con el texto final exacto en "after".
+- Máximo ${r.maxAutoChanges} propuestas. Prioriza impacto ATS.
+- Idioma del CV: ${langName(r.language)}. Tono: ${r.tone}. ${creativityRule}
+- Longitud objetivo: ${r.maxPages} página(s).
+${r.skillPriority.length ? `- Prioridad de habilidades del perfil: ${r.skillPriority.join(", ")}.` : ""}
+${r.forbiddenWords.length ? `- Palabras prohibidas (no deben aparecer): ${r.forbiddenWords.join(", ")}.` : ""}
+- Formato ATS "${r.atsFormat}": sin tablas, sin columnas, viñetas simples, keywords exactas de la oferta cuando el candidato realmente las posee.`,
+    },
+    {
+      role: "user",
+      content: `=== CV ACTUAL (resuelto desde la base) ===\n${JSON.stringify(snapshot)}
+\n=== ANÁLISIS DE LA OFERTA ===\n${JSON.stringify(analysis)}
+${excludedItems.length ? `\n=== ÍTEMS DE LA BASE EXCLUIDOS DE ESTE PERFIL (puedes proponer incluirlos con kind "include-item" usando su id; su contenido real se insertará automáticamente) ===\n${JSON.stringify(excludedItems)}` : ""}
+${userAnswers ? `\n=== RESPUESTAS DEL USUARIO A TUS PREGUNTAS ===\n${userAnswers}` : ""}
+\nDevuelve JSON: un array de propuestas con este esquema exacto por elemento:
+{
+ "kind": "rewrite-summary" | "rewrite-item" | "reorder-skills" | "reorder-sections" | "include-item" | "exclude-item" | "trim-item",
+ "section": "summary"|"experience"|"projects"|"skills"|"education"|"certifications"|"courses"|"languages"|"interests",
+ "itemId": string,            // id del ítem del snapshot afectado; "" si no aplica
+ "description": string,       // línea de changelog en ${langName(r.language)}, ej: "Moví SQL al inicio de habilidades"
+ "reason": string,            // por qué ayuda frente a esta oferta
+ "before": string,            // texto actual afectado ("" si no aplica)
+ "after": string,             // texto final exacto ("" para reorder/exclude)
+ "orderedList": string[]      // solo para reorder-*: lista completa en el nuevo orden
+}`,
+    },
+  ];
+}
+
+/** Step 3 — companion documents (email, cover letter, LinkedIn message). */
+export function buildCompanionPrompt(
+  snapshot: ResumeSnapshot,
+  analysis: JobAnalysis,
+  job: JobPosting,
+  profile: Profile,
+): AIMessage[] {
+  const r = profile.rules;
+  return [
+    {
+      role: "system",
+      content: `Redactas comunicaciones de postulación laboral. Tono profesional, natural, humano — nunca grandilocuente.\n${TRUTH_CONTRACT}
+- Usa EXCLUSIVAMENTE información presente en el CV proporcionado. Cero exageraciones.
+- Idioma: ${langName(r.language)}. Tono: ${r.tone}.
+- Usa "[Nombre]" como marcador del nombre del candidato y "[Empresa]" si no se indica empresa.`,
+    },
+    {
+      role: "user",
+      content: `=== CV APROBADO ===\n${JSON.stringify(snapshot)}
+=== PUESTO ===\n${analysis.roleTitle || "según la oferta"}${job.company ? ` en ${job.company}` : ""}
+=== KEYWORDS CLAVE ===\n${analysis.atsKeywords.slice(0, 12).join(", ")}
+\nDevuelve JSON exacto:
+{
+ "email": { "subject": string, "body": string },   // correo de postulación, ≤180 palabras
+ "coverLetter": string,                            // carta de presentación, 250–350 palabras
+ "linkedinMessage": string                         // mensaje breve, ≤60 palabras
+}`,
+    },
+  ];
+}

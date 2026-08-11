@@ -1,0 +1,81 @@
+# Changelog
+
+Formato basado en [Keep a Changelog](https://keepachangelog.com/es/). Versionado [SemVer](https://semver.org/lang/es/).
+
+## [1.2.0] — Sprint 2: flujo crítico
+
+### Añadido
+- **Puntaje de compatibilidad.** Apenas termina el análisis, y antes de revisar ninguna propuesta, se muestra qué proporción de los requisitos detectados respalda la base. Se calcula localmente desde el análisis ya recibido: sin llamada extra, sin gastar cuota. Permite abandonar temprano una oferta con encaje bajo en vez de descubrirlo tras diez minutos de edición.
+- **Pre-aceptación de cambios sin riesgo.** Los reordenamientos (habilidades y secciones) llegan ya aceptados: no alteran ningún dato, solo la disposición. Siguen visibles, marcados y revertibles con un toque. La clasificación es determinista por *tipo* de cambio, nunca por una "confianza" que el modelo reporte sobre sí mismo — un modelo puede estar muy seguro de una alucinación. Se puede desactivar en Ajustes.
+- **Diff a nivel de palabra** en las tarjetas de propuesta: solo se resalta lo que cambió, en vez de mostrar el texto viejo y el nuevo completos y obligar a releer la misma frase dos veces.
+- **Fechas legibles y localizadas.** El CV exportado ya no muestra el formato interno (`2023-10`), sino "Oct 2023" / "Oct 2023" según el idioma del perfil, con "Actualidad"/"Present" para puestos vigentes y sin duplicar periodos de un solo año.
+- **Estimador de longitud en vivo** durante la edición, contra el límite de páginas del perfil. Un CV que desborda se ve mientras se edita, no al abrir el PDF.
+- **Titular propio por perfil (`headlineOverride`).** La misma persona se presenta distinto según el puesto objetivo, y el titular es la primera línea que lee un reclutador. Sin esto, cambiar de perfil dejaba un título obsoleto justo en el dato que más debe coincidir con la oferta.
+- **Fixture realista de pruebas**: una base con dos perfiles derivados (QA en español, ciberseguridad en inglés) modelada sobre un par de CVs reales de la misma persona — exactamente la tesis del producto. Datos de contacto anonimizados: el repositorio es público.
+
+### Cambiado
+- **Formularios declarativos por esquema de campos.** Seis formularios casi idénticos (habilidades, proyectos, educación, cursos, certificaciones, idiomas) se reemplazaron por un `EntityForm` genérico más una declaración de campos por colección. Agregar una colección pasa a ser una entrada de datos, no un componente nuevo; y todas las etiquetas quedan en un solo archivo, que es donde las necesitaría una traducción de la interfaz.
+- Constantes del estimador derivadas de la geometría real del exportador (A4, márgenes de 44pt, interlineado de 9,5pt) en vez de estimadas a ojo. La calibración inicial daba dos páginas para un CV real de una sola página.
+
+### Corregido
+- El fixture de pruebas declaraba `salary.amount` como número cuando el esquema lo define como texto: habría fallado al validarse en tiempo de ejecución. Se añadió un test que valida el fixture contra el esquema para que cualquier deriva futura falle de forma explícita.
+
+## [1.1.1] — QA del Sprint 1
+
+Revisión crítica del Sprint 1 antes de continuar. Seis defectos encontrados y corregidos; ninguno era detectable por el verificador de tipos.
+
+### Corregido
+- **Un timeout real quedaba silenciado.** La detección de "petición cancelada" se apoyaba en `signal.aborted`, pero el deadline de 60 s aborta esa misma señal: un timeout genuino se trataba como cancelación del usuario y no mostraba ningún mensaje, dejando la pantalla aparentemente congelada. Ahora la intención del usuario se registra con una bandera explícita.
+- **Selector que rompía React 18.** `s.session.analysis?.questions ?? []` construía un array nuevo en cada llamada; `useSyncExternalStore` exige una referencia estable y esto podía derivar en un bucle de renders. El selector ahora devuelve el objeto almacenado y la derivación ocurre fuera.
+- **Carrera en el autosave de sesión.** Al descartar una sesión no se cancelaba la escritura pendiente, de modo que un guardado en cola podía ejecutarse *después* del borrado y resucitar la sesión que el usuario acababa de descartar.
+- **Aislamiento de re-render inefectivo.** `InputStep` seguía suscrito al texto completo de la oferta, así que se re-renderizaba con cada tecla y anulaba el propósito de haber aislado el campo. Ahora se suscribe solo a si el campo está vacío. Lo mismo en los campos opcionales, que dependían de la identidad del objeto `job`.
+- **Nombre de archivo obsoleto.** Si el usuario completaba la empresa en la pantalla de revisión final —que existe justamente para eso— el nombre sugerido no se actualizaba. Ahora sigue a la empresa hasta que el usuario escribe uno propio.
+- **Test de estado ubicado en `core/`**, violando la regla de capas que el resto del proyecto respeta. Movido a `src/state/__tests__`.
+
+### Cambiado
+- Configuración de Vitest explícita (`environment`, `include`) en vez de depender de valores por defecto implícitos.
+- La sección de documentos de postulación se extrajo a su propio componente: tiene estado y ciclo de vida propios, y mantenerla en línea complicaba la lectura del paso de exportación sin beneficio.
+- Test nuevo de round-trip de la sesión persistida: guarda contra la pérdida silenciosa de datos al recargar, que es el riesgo real de persistir estado.
+
+## [1.1.0] — Sprint 1: cimientos de fiabilidad
+
+### Añadido
+- **Modo manual sin IA.** Un botón “Continuar sin IA” genera y exporta el CV resuelto solo con la base y las reglas del perfil. La aplicación ahora es útil aunque el usuario nunca configure una API key o el proveedor esté caído.
+- **Sesión de adaptación persistida.** La oferta pegada, el análisis y las propuestas ya revisadas se guardan de forma incremental en IndexedDB y se recuperan al volver a abrir la app. Cerrar la pestaña o quedarse sin batería ya no cuesta el trabajo en curso.
+- **Salida estructurada nativa (constrained decoding).** Se envía a Gemini un `responseSchema` por tipo de respuesta, de modo que el modelo está obligado a producir JSON conforme en vez de que se le pida amablemente. `extractJson` pasa a ser red de seguridad, no camino principal.
+- **Cancelación de solicitudes en curso.** El análisis y la generación de documentos pueden abortarse al instante, sin esperar el timeout de 60 s.
+- **`ErrorBoundary` por página.** Un fallo de render deja de producir pantalla en blanco: el resto de la app sigue usable y el detalle del error puede copiarse para un reporte.
+- **Capacidades declaradas por proveedor** (`meta.capabilities`), para que el pipeline se adapte sin ramificaciones específicas de un proveedor fuera de su adaptador.
+- El perfil usado por última vez se recuerda y queda preseleccionado.
+- Tests nuevos: paridad entre los esquemas de respuesta y los esquemas Zod del dominio, validación de la sesión persistida, y modo manual.
+
+### Cambiado
+- **Estado con Immer.** Las actualizaciones anidadas del store dejan de escribirse como cadenas de `spread` manual, una fuente clásica de errores silenciosos cuando se olvida un nivel.
+- **Selectores finos en toda la interfaz.** Ningún componente se suscribe al store completo: escribir en el texto de la oferta ya no re-renderiza páginas enteras.
+- La sesión persistida se valida con Zod al leerse; una sesión corrupta o de un build anterior se descarta en vez de romper el arranque.
+
+## [1.0.0-rc.1] — 2026-07-19
+
+### Corregido
+- **Integración con Gemini rediseñada por completo.** Un modelo retirado por Google (p. ej. el error "This model is no longer available to new users") se mostraba engañosamente como "Límite del plan gratuito alcanzado". Ahora los errores se clasifican leyendo el estado HTTP **y** el mensaje real del cuerpo (taxonomía: `config`, `auth`, `forbidden`, `model-unavailable`, `rate-limit`, `bad-request`, `server`, `timeout`, `network`, `empty`, `format`), con mensajes accionables y nunca engañosos.
+- El tipo de propuesta `include-item` era un no-op: ahora inserta el contenido real de la base mediante un catálogo local (`buildItemCatalog`), nunca texto generado por la IA.
+- El reintento automático ante JSON malformado ya no se dispara para errores de transporte o credenciales (antes duplicaba llamadas fallidas como un 401).
+- Importar un respaldo ya no reemplaza los datos sin confirmación previa.
+- "Borrar todos los datos" ahora borra realmente todo, incluida la API key (antes la conservaba).
+- Estado obsoleto (stale closures) en Ajustes al guardar resultados de descubrimiento; el descubrimiento ya no se dispara por cada tecla de la API key (ahora: al salir del campo o manualmente).
+
+### Añadido
+- **Model Discovery.** No existe ningún nombre de modelo fijado en el código. Al configurar la API key, la app consulta la API de Google, lista solo modelos compatibles con `generateContent`, autoselecciona un favorito razonable y lo recuerda. Si el modelo desaparece en el futuro, se detecta (`model-unavailable`), se olvida el favorito, se invalida la caché y se guía al usuario a elegir otro: la app nunca se rompe porque Google renombró un modelo.
+- Timeout de 60 s en todas las llamadas al proveedor, con mensaje diferenciado de los fallos de red.
+- **Pantalla de revisión final antes de exportar**: perfil, idioma, empresa y nombre de archivo editables, selección de documentos a generar (correo / carta / LinkedIn) y exportación en un solo lugar. La versión se guarda automáticamente en el historial al exportar (un clic menos, nada que olvidar).
+- Botón directo "Abrir Ajustes" cuando falta API key o modelo.
+- Tests de la taxonomía de errores de Gemini, del parseo de Model Discovery y de `extractJson` (26 tests en total).
+- `CHANGELOG.md` (este archivo).
+
+### Cambiado
+- `AIProvider` ahora expone `listModels()`; `Settings` almacena `favoriteModels` y `discoveredModels` por proveedor (migración transparente: los respaldos antiguos siguen importando; solo hay que volver a elegir modelo).
+- "Aceptar/Rechazar todos" actualiza las propuestas en una sola operación de estado.
+- Accesibilidad: `role="dialog"` en modales, `aria-label` en botones de icono, `role="status"` en mensajes de resultado.
+
+## [0.1.0] — versión inicial
+- Base Profesional, perfiles como configuraciones, pipeline de adaptación con changelog revisable, validador anti-invención, exportación PDF/DOCX/MD/TXT, documentos de postulación, historial con diff, PWA offline, modo demo y respaldos JSON.
