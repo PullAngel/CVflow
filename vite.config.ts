@@ -1,23 +1,21 @@
 /**
- * This file configures both the app build and the test runner in one place.
+ * App build and dev-server configuration only. Test configuration lives in
+ * `vitest.config.ts`, deliberately kept as a separate file.
  *
- * `defineConfig` comes from "vite", not "vitest/config". The latter looks
- * more direct for typing the `test` field below, but it re-exports Vite's
- * own types through whatever copy of `vite` got resolved inside vitest's
- * own dependency tree — which npm may install as a *separate, nested* copy
- * from the top-level one (e.g. `node_modules/vitest/node_modules/vite`)
- * when versions drift slightly. TypeScript then treats structurally
- * identical types (like `Plugin<any>`) as incompatible because they come
- * from two different resolved module paths, and `vite build` fails with a
- * wall of "not assignable" errors that have nothing to do with the actual
- * configuration.
+ * The two were merged into one file at first, using `test` inside this same
+ * `defineConfig`. That requires either importing `defineConfig` from
+ * "vitest/config" (which pulls in whatever copy of `vite`'s types vitest
+ * resolves internally — sometimes a distinct nested copy from this
+ * project's own `vite`, which TypeScript then treats as an incompatible
+ * type) or a triple-slash type reference to augment `UserConfig` with a
+ * `test` field (whose target — "vitest" vs "vitest/config" — changed
+ * between Vitest 2 and 3, so the "correct" one depends on whatever version
+ * npm happens to resolve).
  *
- * The triple-slash reference below is Vitest's own documented fix: it
- * augments Vite's `UserConfig` with the `test` field via declaration
- * merging, so `defineConfig` from plain "vite" accepts `test` without ever
- * touching vitest's nested types.
+ * Splitting into two config files sidesteps both problems permanently:
+ * this file only ever needs Vite's own types, so it can never break because
+ * of a Vitest version or a nested dependency resolution quirk.
  */
-/// <reference types="vitest/config" />
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import { VitePWA } from "vite-plugin-pwa";
@@ -67,14 +65,6 @@ export default defineConfig({
       },
     }),
   ],
-  test: {
-    // All tests exercise pure logic and the storage/store layers; none need
-    // a DOM. Stated explicitly so the suite does not silently change
-    // behaviour if Vitest's defaults move.
-    environment: "node",
-    include: ["src/**/*.test.ts"],
-    restoreMocks: true,
-  },
   build: {
     target: "es2020",
     rollupOptions: {

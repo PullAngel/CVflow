@@ -2,6 +2,13 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es/). Versionado [SemVer](https://semver.org/lang/es/).
 
+## [1.2.3] — el fix anterior no alcanzaba: configuración separada en vez de referencia de tipos
+
+La corrección 1.2.2 (`/// <reference types="vitest/config" />`) no eliminó el error, solo lo redujo a "el campo `test` no existe en `UserConfigExport`". Motivo: esa forma de referencia es válida desde Vitest 3; la versión instalada (`vitest ^2.1.8`) documenta `types="vitest"` para ese mismo propósito. La forma correcta depende de qué versión mayor de Vitest termine resolviendo npm, lo cual no es algo que este proyecto controle ni deba tener que adivinar.
+
+### Cambiado
+- **`vite.config.ts` y `vitest.config.ts` separados.** La configuración de build/dev y la de pruebas ya no comparten un único `defineConfig`. `vite.config.ts` solo necesita los tipos de `"vite"` — nunca puede romperse por una versión de Vitest ni por una copia anidada de `vite` dentro de `node_modules/vitest/`. `vitest.config.ts` importa `defineConfig` de `"vitest/config"` sin ningún plugin de Vite, así que tampoco hereda el conflicto de tipos. Vitest descubre `vitest.config.ts` automáticamente; no hizo falta tocar el script `test` de `package.json`.
+
 ## [1.2.2] — build roto por un problema conocido de tipos entre Vite y Vitest
 
 `npm run build` falló con un muro de errores `TS2769: No overload matches this call` sobre `vite.config.ts`. Causa: en el Sprint 1 se importó `defineConfig` desde `"vitest/config"` en vez de `"vite"`, para tipar el bloque `test`. En una instalación real, npm puede resolver una copia de `vite` anidada dentro de `node_modules/vitest/` distinta de la del nivel superior; TypeScript entonces trata tipos estructuralmente idénticos (`Plugin<any>`) como incompatibles porque provienen de dos rutas de módulo distintas. Es un problema conocido y documentado por el propio equipo de Vitest, no un error de configuración de esta instalación.
