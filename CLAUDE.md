@@ -85,6 +85,7 @@ ui  →  state  →  core
 | `docs/SPECIFICATION.md` | Qué hace el sistema **hoy**, como contrato verificable. Leer antes de asumir cómo funciona algo. |
 | `docs/BLUEPRINT.md` | Hacia dónde **debería** evolucionar — visión ideal de producto y arquitectura, independiente de lo ya construido. Incluye funcionalidad no implementada todavía, con justificación técnica de cada elección. |
 | `docs/ARCHITECTURE.md` | Decisiones técnicas ya tomadas y alternativas descartadas, con el razonamiento. Antes de proponer un cambio de arquitectura, revisar si ya se consideró y por qué se descartó. |
+| `docs/REVISION_2026-12.md` | Última revisión: qué cambió en `dev`, qué falta verificar, planes y problemas conocidos. |
 | `docs/SPRINT_PLAN.md` | Auditoría Blueprint-vs-implementación y el plan de sprints (1 y 2 completados). |
 | `CHANGELOG.md` | Historial real de cambios, incluyendo los bugs encontrados en ejecución real — no editorializado. |
 | `EMPEZAR.md` | Guía de instalación y primer uso, para humanos. |
