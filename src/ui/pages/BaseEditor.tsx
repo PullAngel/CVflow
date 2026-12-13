@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { useApp } from "../../state/store";
 import { Field, ListField, Modal, splitList } from "../components/shared";
+import { ImportCv } from "../components/ImportCv";
 import { EntityForm } from "../components/EntityForm";
 import {
   certificationFields, courseFields, educationFields,
@@ -18,7 +19,12 @@ interface Pending { itemIds: string[]; label: string }
 const upsert = <T extends { id: string }>(list: T[], item: T): T[] =>
   list.some((x) => x.id === item.id) ? list.map((x) => (x.id === item.id ? item : x)) : [...list, item];
 
-export function BasePage() {
+export function BasePage({ startImport, onImportClosed, onOpenSettings }: {
+  startImport: boolean; onImportClosed: () => void; onOpenSettings: () => void;
+}) {
+  const [importing, setImporting] = useState(startImport);
+  const [imports, setImports] = useState(0);
+  const [imported, setImported] = useState("");
   const base = useApp((s) => s.base);
   const setBase = useApp((s) => s.setBase);
   const profiles = useApp((s) => s.profiles);
@@ -34,10 +40,28 @@ export function BasePage() {
 
   return (
     <div>
-      <h1>Mi experiencia</h1>
+      <div className="spread">
+        <h1>Mi experiencia</h1>
+        <button className="btn primary" onClick={() => setImporting(true)}>Importar CV</button>
+      </div>
       <p className="muted small">Tu única fuente de verdad. Todos los perfiles, CVs y cartas se generan desde aquí. Se guarda solo en este dispositivo.</p>
 
-      <PersonalSection />
+      {imported && <div className="notice" role="status">{imported}</div>}
+      {importing && (
+        <ImportCv
+          onClose={() => { setImporting(false); onImportClosed(); }}
+          onOpenSettings={onOpenSettings}
+          onImported={(count) => {
+            setImporting(false);
+            onImportClosed();
+            // The list fields hold their own text, so they must remount.
+            setImports((n) => n + 1);
+            setImported(`Listo: agregué ${count} elementos. Revísalos y después pega una oferta en Adaptar.`);
+          }}
+        />
+      )}
+
+      <PersonalSection key={`personal-${imports}`} />
       <ExperienceSection onAdded={added} />
       <SimpleListSection<Skill>
         title={`Habilidades (${base.skills.length})`}
@@ -129,7 +153,7 @@ export function BasePage() {
         )}
         onDelete={(itemId) => save({ languages: base.languages.filter((x) => x.id !== itemId) })}
       />
-      <OtherSection />
+      <OtherSection key={`other-${imports}`} />
 
       {pending && (
         <LivingProfileDialog

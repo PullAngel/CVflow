@@ -25,6 +25,7 @@ export default function App() {
   const ready = useApp((s) => s.ready);
   const init = useApp((s) => s.init);
   const [tab, setTab] = useState<Tab>("tailor");
+  const [startImport, setStartImport] = useState(false);
 
   useEffect(() => {
     void init();
@@ -49,12 +50,14 @@ export default function App() {
           </button>
         ))}
       </nav>
-      <main className="shell-main">
+      <main className="shell-main" key={tab}>
         {/* Per-page boundaries: a crash in one view leaves the rest usable. */}
         {tab === "tailor" && (
-          <ErrorBoundary label="Adaptar"><TailorPage onOpenSettings={() => setTab("settings")} onOpenBase={() => setTab("base")} /></ErrorBoundary>
+          <ErrorBoundary label="Adaptar"><TailorPage onOpenSettings={() => setTab("settings")} onOpenBase={() => setTab("base")}
+            onImportCv={() => { setStartImport(true); setTab("base"); }} /></ErrorBoundary>
         )}
-        {tab === "base" && <ErrorBoundary label="Base"><BasePage /></ErrorBoundary>}
+        {tab === "base" && <ErrorBoundary label="Base"><BasePage startImport={startImport} onImportClosed={() => setStartImport(false)}
+            onOpenSettings={() => { setStartImport(false); setTab("settings"); }} /></ErrorBoundary>}
         {tab === "profiles" && <ErrorBoundary label="Perfiles"><ProfilesPage /></ErrorBoundary>}
         {tab === "history" && (
           <ErrorBoundary label="Historial"><HistoryPage onRestore={() => setTab("tailor")} /></ErrorBoundary>

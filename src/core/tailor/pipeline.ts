@@ -16,9 +16,13 @@ import {
 } from "../domain/model";
 import { AIProviderError, extractJson, type AIMessage, type AIProvider } from "../ai/AIProvider";
 import { getProvider } from "../ai/providers";
-import { buildAnalysisPrompt, buildCompanionPrompt, buildProposalPrompt } from "../prompt/PromptEngine";
 import {
-  companionDocsResponseSchema, jobAnalysisResponseSchema, proposalsResponseSchema,
+  buildAnalysisPrompt, buildCompanionPrompt, buildCvImportPrompt, buildProposalPrompt,
+} from "../prompt/PromptEngine";
+import { ExtractedCvSchema, type ExtractedCv } from "../import/cvImport";
+import {
+  companionDocsResponseSchema, cvImportResponseSchema, jobAnalysisResponseSchema,
+  proposalsResponseSchema,
   type ResponseSchema,
 } from "../ai/responseSchemas";
 import { buildItemCatalog } from "./buildResume";
@@ -136,4 +140,17 @@ export async function generateCompanionDocs(
     coverLetter: fill(docs.coverLetter),
     linkedinMessage: fill(docs.linkedinMessage),
   };
+}
+
+export async function extractCv(
+  redactedText: string, settings: Settings, signal?: AbortSignal,
+): Promise<ExtractedCv> {
+  return completeJson(
+    providerConfig(settings),
+    buildCvImportPrompt(redactedText),
+    (raw) => ExtractedCvSchema.parse(raw),
+    0.1,
+    cvImportResponseSchema,
+    signal,
+  );
 }

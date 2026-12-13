@@ -129,3 +129,33 @@ export const companionDocsResponseSchema: ResponseSchema = {
   },
   required: ["email", "coverLetter", "linkedinMessage"],
 };
+
+/* -------------------------------- CV import -------------------------------- */
+
+const obj = (properties: Record<string, ResponseSchema>): ResponseSchema => ({
+  type: "OBJECT", properties, required: Object.keys(properties),
+});
+const listOf = (properties: Record<string, ResponseSchema>): ResponseSchema => ({
+  type: "ARRAY", items: obj(properties),
+});
+const date = () => str("AAAA-MM o AAAA. Vacío si el CV no lo dice o es el puesto actual.");
+
+export const cvImportResponseSchema: ResponseSchema = obj({
+  headline: str(), summary: str(), location: str(),
+  experiences: listOf({
+    role: str(), company: str(), location: str(), startDate: date(), endDate: date(),
+    summary: str(), achievements: strList(), technologies: strList(),
+  }),
+  projects: listOf({ name: str(), role: str(), description: str(), technologies: strList() }),
+  education: listOf({ institution: str(), degree: str(), field: str(), startDate: date(), endDate: date() }),
+  courses: listOf({ name: str(), provider: str(), year: str() }),
+  certifications: listOf({ name: str(), issuer: str(), year: str() }),
+  languages: listOf({
+    name: str(),
+    level: { type: "STRING", enum: ["basic", "intermediate", "advanced", "fluent", "native"] },
+  }),
+  skills: listOf({
+    name: str(),
+    category: { type: "STRING", enum: ["technical", "tool", "soft", "methodology"] },
+  }),
+});

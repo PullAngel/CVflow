@@ -1,0 +1,160 @@
+import { useRef, useState } from "react";
+import { useApp } from "../../state/store";
+import { Field, Modal } from "./shared";
+import { docxToText } from "../../core/import/docxText";
+import {
+  buildDraft, extractContact, guessName, mergeImport, redactCvText,
+  type CandidateSection, type ImportDraft,
+} from "../../core/import/cvImport";
+import { extractCv } from "../../core/tailor/pipeline";
+import { id, ProfileSchema } from "../../core/domain/model";
+
+const SECTION_LABEL: Record<CandidateSection, string> = {
+  experiences: "Experiencia", projects: "Proyectos", education: "Educación", courses: "Cursos",
+  certifications: "Certificaciones", languages: "Idiomas", skills: "Habilidades",
+};
+
+/** Paste or upload a CV, check what was understood, add what you tick. */
+export function ImportCv({ onClose, onImported, onOpenSettings }: {
+  onClose: () => void; onImported: (count: number) => void; onOpenSettings: () => void;
+}) {
+  const settings = useApp((s) => s.settings);
+  const [text, setText] = useState("");
+  const [name, setName] = useState<string | null>(null);
+  const [draft, setDraft] = useState<ImportDraft | null>(null);
+  const [ticked, setTicked] = useState<Set<string>>(new Set());
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const request = useRef<AbortController | null>(null);
+
+  const provider = settings.aiProviderId;
+  const aiReady = Boolean(settings.apiKeys[provider] && settings.favoriteModels[provider]);
+  const fullName = name ?? guessName(text);
+
+  const close = () => { request.current?.abort(); onClose(); };
+
+  const readFile = async (file: File) => {
+    setError("");
+    try {
+      setText(file.name.toLowerCase().endsWith(".docx")
+        ? await docxToText(await file.arrayBuffer())
+        : await file.text());
+      setName(null);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "No pude leer el archivo.");
+    }
+  };
+
+  const analyze = async () => {
+    const controller = new AbortController();
+    request.current = controller;
+    setBusy(true);
+    setError("");
+    try {
+      const extracted = await extractCv(redactCvText(text, fullName), settings, controller.signal);
+      const next = buildDraft(extracted, extractContact(text, fullName), text);
+      setDraft(next);
+      setTicked(new Set(next.candidates.filter((c) => !c.unverified.length).map((c) => c.key)));
+    } catch (e) {
+      if (!controller.signal.aborted) setError(e instanceof Error ? e.message : "No se pudo leer el CV.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const save = async () => {
+    if (!draft) return;
+    const { base, profiles, setBase, saveProfile } = useApp.getState();
+    await setBase(mergeImport(base, draft, ticked));
+    // A profile is the other thing needed to tailor; create one so the next
+    // step is pasting a job posting.
+    if (!profiles.length) {
+      await saveProfile(ProfileSchema.parse({ id: id(), name: "General", createdAt: Date.now(), updatedAt: Date.now() }));
+    }
+    onImported(ticked.size);
+  };
+
+  const toggle = (key: string) => setTicked((current) => {
+    const next = new Set(current);
+    if (!next.delete(key)) next.add(key);
+    return next;
+  });
+
+  return (
+    <Modal title="Importar mi CV" onClose={close}>
+      {!draft && (
+        <>
+          <p className="muted small">
+            Sube un .docx o .txt, o copia el texto de tu PDF y pégalo aquí.
+          </p>
+          <label className="field">
+            <span>Archivo</span>
+            <input type="file" accept=".docx,.txt,.md" disabled={busy}
+              onChange={(e) => { const file = e.target.files?.[0]; if (file) void readFile(file); }} />
+          </label>
+          <Field label="Texto del CV" textarea value={text} onChange={setText}
+            placeholder="Pega aquí el contenido de tu CV…" />
+          {text && (
+            <>
+              <Field label="Tu nombre (se quita antes de enviar)" value={fullName} onChange={setName} />
+              <details className="section">
+                <summary>Ver el texto que se enviará a la IA</summary>
+                <div className="inner">
+                  <p className="small" style={{ whiteSpace: "pre-wrap" }}>{redactCvText(text, fullName)}</p>
+                </div>
+              </details>
+              <p className="muted small">
+                Se quitan nombre, correo, teléfono y enlaces. Si hay otro dato personal (documento,
+                dirección), bórralo del texto antes de continuar.
+              </p>
+            </>
+          )}
+          {error && <div className="error" role="alert">{error}</div>}
+          {!aiReady ? (
+            <>
+              <div className="warning">Para leer tu CV hace falta la API key gratuita de Gemini y un modelo elegido.</div>
+              <button className="btn primary block" onClick={onOpenSettings}>Abrir Ajustes</button>
+            </>
+          ) : busy ? (
+            <>
+              <div className="spinner" />
+              <button className="btn block" onClick={() => { request.current?.abort(); setBusy(false); }}>Cancelar</button>
+            </>
+          ) : (
+            <button className="btn primary block" disabled={text.trim().length < 80} onClick={() => void analyze()}>
+              Leer mi CV
+            </button>
+          )}
+        </>
+      )}
+
+      {draft && (
+        <>
+          <p className="muted small">
+            Desmarca lo que no quieras. Lo que no coincide con tu CV empieza desmarcado.
+            Se agrega a lo que ya tengas, sin reemplazarlo.
+          </p>
+          {draft.candidates.length === 0 && <p>No encontré puestos ni estudios en ese texto.</p>}
+          {draft.candidates.map((c) => (
+            <label key={c.key} className="import-row">
+              <input type="checkbox" checked={ticked.has(c.key)} onChange={() => toggle(c.key)} />
+              <span>
+                <b>{c.title}</b> <span className="muted small">{SECTION_LABEL[c.section]}</span>
+                {c.detail && <span className="import-detail muted small">{c.detail}</span>}
+                {c.unverified.length > 0 && (
+                  <span className="warning">No está en tu CV: {c.unverified.join(", ")}</span>
+                )}
+              </span>
+            </label>
+          ))}
+          <div className="row" style={{ marginTop: 12 }}>
+            <button className="btn primary" disabled={!ticked.size} onClick={() => void save()}>
+              Agregar {ticked.size} a mi experiencia
+            </button>
+            <button className="btn" onClick={() => setDraft(null)}>Volver</button>
+          </div>
+        </>
+      )}
+    </Modal>
+  );
+}

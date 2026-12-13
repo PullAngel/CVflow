@@ -8,7 +8,9 @@ import { estimateLength } from "../../core/export/estimate";
 
 const STEP_COUNT = 4; // oferta → propuestas → edición → exportación
 
-export function TailorPage({ onOpenSettings, onOpenBase }: { onOpenSettings: () => void; onOpenBase: () => void }) {
+export function TailorPage({ onOpenSettings, onOpenBase, onImportCv }: {
+  onOpenSettings: () => void; onOpenBase: () => void; onImportCv: () => void;
+}) {
   // One selector per value: typing in the job textarea must not re-render
   // the step indicator, the profile picker or anything else on this page.
   const step = useApp((s) => s.session.step);
@@ -29,12 +31,13 @@ export function TailorPage({ onOpenSettings, onOpenBase }: { onOpenSettings: () 
           Tus datos se guardan en este dispositivo.
         </p>
         <ol>
-          <li><div><b>Carga tu experiencia</b><span>Una sola vez: puestos, logros, estudios y habilidades.</span></div></li>
+          <li><div><b>Importa tu CV</b><span>Sube un Word o pega el texto. También puedes llenarlo a mano.</span></div></li>
           <li><div><b>Crea un perfil y pega la oferta</b><span>El perfil define idioma, longitud y qué destacar.</span></div></li>
           <li><div><b>Revisa y descarga</b><span>En PDF o DOCX, listo para enviar.</span></div></li>
         </ol>
         <div className="row">
-          <button className="btn primary" onClick={onOpenBase}>Crear mi CV</button>
+          <button className="btn primary" onClick={onImportCv}>Importar mi CV</button>
+          <button className="btn" onClick={onOpenBase}>Llenar a mano</button>
           <button className="btn" onClick={() => void loadDemo()}>Ver un ejemplo</button>
         </div>
       </div>

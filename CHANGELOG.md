@@ -2,6 +2,12 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es/). Versionado [SemVer](https://semver.org/lang/es/).
 
+## [1.4.0] — importar tu CV y animaciones
+
+### Agregado
+- **Importar CV** desde .docx, .txt o texto pegado. Nombre, correo, teléfono y enlaces se separan en el dispositivo antes de enviar nada; lo que la IA devuelve se contrasta con el original y el usuario marca qué entra. Nunca pisa ni duplica datos existentes. Crea un perfil "General" si no hay ninguno.
+- Animaciones suaves de entrada y de interacción, desactivadas con "reducir movimiento".
+
 ## [1.3.0] — el firewall anti-invención no cumplía, e interfaz corporativa
 
 ### Corregido

@@ -16,7 +16,7 @@ Sin servidor propio, sin cuentas, sin cobro. Los datos viven solo en el disposit
 
 ## Estado real ahora mismo
 
-**Versión:** 1.2.3. **Sprints 1 y 2 del plan completados** (ver `docs/SPRINT_PLAN.md` y `CHANGELOG.md`).
+**Versión:** 1.4.0. **Sprints 1 y 2 del plan completados** (ver `docs/SPRINT_PLAN.md` y `CHANGELOG.md`).
 
 **Esto es lo más importante de todo el archivo:** el proyecto se construyó y verificó extensamente por lectura y por tipos, pero **recién esta semana se ejecutó por primera vez con dependencias reales**, en la máquina del usuario (Windows). Esa primera ejecución encontró y corrigió tres bugs genuinos que ninguna revisión de código había detectado:
 
@@ -24,7 +24,7 @@ Sin servidor propio, sin cuentas, sin cobro. Los datos viven solo en el disposit
 2. El diff a nivel de palabra de las propuestas marcaba una palabra sin cambios como modificada, porque el tokenizador pegaba cada palabra a su espacio siguiente (`"Postman"` al final de una frase ≠ `"Postman "` en medio de una frase, aunque sea la misma palabra). Corregido separando palabras y espacios en tokens independientes — ver `src/core/tailor/diff.ts`.
 3. `npm run build` fallaba por un choque de tipos entre `vite` y `vitest` (dos copias de `Plugin<any>` resueltas por rutas de módulo distintas). Se intentó primero con una referencia de tipos (`/// <reference types="vitest/config" />`), que no alcanzó porque esa forma es de Vitest 3+ y la versión instalada es 2.x. La solución final fue **separar `vite.config.ts` de `vitest.config.ts`** en dos archivos, para que el build nunca dependa de qué versión de Vitest resuelva npm.
 
-**Verificado de punta a punta (v1.2.4).** `npm test` (79/79), `npm run build` y la app corriendo en el navegador: modo demo → CV resuelto → PDF exportado, sin errores de consola. El repositorio vive en `https://github.com/PullAngel/CVflow` (privado), con `main` como rama estable y `dev` como rama de trabajo.
+**Verificado de punta a punta (v1.4.0).** `npm test` (105/105), `npm run build` y la app corriendo en el navegador: modo demo → CV resuelto → PDF exportado, sin errores de consola. El repositorio vive en `https://github.com/PullAngel/CVflow` (público), con `main` como rama estable y `dev` como rama de trabajo. **Un push a `main` despliega solo** en https://pullangel.github.io/CVflow/ (`.github/workflows/deploy.yml`).
 
 Esa revisión encontró dos defectos más en las dos garantías centrales del producto, y ambos comparten una misma causa: **los tests miraban las funciones aisladas, no el resultado que sale del sistema.**
 
@@ -38,7 +38,7 @@ Esa revisión encontró dos defectos más en las dos garantías centrales del pr
 Después de cualquier cambio no trivial:
 
 ```bash
-npm test      # 79/79
+npm test      # todo en verde
 npm run build # compila sin errores
 ```
 
@@ -53,7 +53,7 @@ Cualquier cambio que proponga debe respetar esto, sin excepción:
 1. **Local-first.** Todo en el dispositivo del usuario. Cero servidor propio.
 2. **Gratuito sin fricción.** Cero cuentas, cero pagos obligatorios de CVFlow.
 3. **La Base Profesional es la única fuente de verdad.** Ningún documento generado es independiente. Editar la base se propaga a todo lo derivado.
-4. **La IA nunca inventa.** Puede reordenar, resumir, reformular contenido existente. Nunca introduce experiencia, tecnología o dato que no exista en la base. Esta regla se aplica dos veces: en el prompt Y en un validador local (`src/core/tailor/proposals.ts`, `validateProposals`) que es la garantía real, no el prompt.
+4. **La IA nunca inventa.** Puede reordenar, resumir, reformular contenido existente. Nunca introduce experiencia, tecnología o dato que no exista en la base. Esta regla se aplica dos veces: en el prompt Y en un validador local (`validateProposals`, con la evidencia en `src/core/tailor/evidence.ts`). Es una heurística: bloquea tecnologías, nombres y cifras sin respaldo y marca inflaciones de rol, pero la revisión del usuario sigue siendo necesaria.
 5. **La IA propone, el usuario decide.** Ningún cambio se aplica sin revisión visible. (Los reordenamientos de bajo riesgo llegan pre-aceptados desde el Sprint 2, pero siguen siendo visibles y revertibles — ver `proposalRisk()`.)
 6. **Contexto mínimo hacia la IA.** Nombre completo, teléfono, email, salario y notas privadas nunca se envían a la IA. Ver `redactBase()` en `src/core/prompt/PromptEngine.ts`, cubierto por test.
 7. **Nunca romperse por decisiones externas.** Si el proveedor de IA retira un modelo, se detecta, se explica con claridad y se guía a elegir otro (Model Discovery, sin nombres de modelo hardcodeados en ningún lado).
@@ -99,7 +99,7 @@ El usuario fue explícito: **producto núcleo terminado antes que funciones avan
 
 - Cifrado en reposo (el diseño concreto ya está en `BLUEPRINT.md` §5.6, pendiente de construir)
 - Adaptador Ollama u otros proveedores de IA nuevos
-- CI/CD, GitHub Actions
+- Más CI/CD (ya existe solo el despliegue a GitHub Pages)
 - Sincronización entre dispositivos, plugins de terceros
 - Internacionalización de la interfaz (hoy solo el **contenido del CV** soporta es/en; los textos de la app están en español)
 
@@ -109,7 +109,7 @@ Si detectás una mejora pequeña que no aumenta la complejidad pero sí el produ
 
 ## Siguiente fase según el Blueprint (cuando el usuario la pida)
 
-`docs/BLUEPRINT.md` §8, "Fase de adquisición y hábito": importar un CV existente (PDF/DOCX) para arrancar la Base Profesional automáticamente — es la mejora de mayor impacto de todo el documento, porque hoy llenar la base desde cero es el principal obstáculo entre instalar la app y obtener valor. También: sugerencia de perfil por afinidad léxica, detección de portapapeles, Web Share Target API para Android, medidor de completitud de la base.
+La importación de CV (DOCX, TXT o texto pegado) ya está en `src/core/import/`; falta leer PDF directo, que requiere una dependencia nueva. Del `docs/BLUEPRINT.md` §8 queda: sugerencia de perfil por afinidad léxica, detección de portapapeles, Web Share Target API para Android, medidor de completitud de la base.
 
 También pendiente y ya identificado con datos reales: **secciones personalizadas** — un CV real de prueba (ciberseguridad) tenía secciones ("Cybersecurity Practice", "Community") que no mapean limpiamente a los `SectionId` actuales. Documentado como hueco real, no resuelto todavía.
 

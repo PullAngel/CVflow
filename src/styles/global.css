@@ -261,3 +261,39 @@ details.section > .inner { padding: 0 16px 14px; border-top: 1px solid var(--bor
 .length-meter .bar > span { display: block; height: 100%; background: var(--accent); border-radius: 999px; }
 .length-meter.over .bar > span { background: var(--danger); }
 .length-meter.over { color: var(--danger); }
+
+/* ---------- import review ---------- */
+.notice { background: var(--accent-soft); color: var(--accent); border-radius: var(--radius); padding: 10px 14px; margin-bottom: 12px; }
+.import-row { display: flex; gap: 10px; align-items: flex-start; padding: 10px 0; border-bottom: 1px solid var(--border); cursor: pointer; }
+.import-row input { width: auto; margin-top: 4px; }
+.import-row > span { min-width: 0; overflow-wrap: anywhere; }
+.import-detail, .import-row .warning { display: block; }
+
+/* ---------- motion ----------
+   Short and small: it confirms that something changed, it never makes anyone
+   wait. Off entirely for people who ask their system for less motion. */
+@keyframes rise { from { opacity: 0; transform: translateY(6px); } }
+@keyframes fade { from { opacity: 0; } }
+
+.shell-main > * { animation: rise .24s ease-out; }
+.stack > *, .proposal, .notice, .warning, .error { animation: rise .24s ease-out; }
+.modal-backdrop { animation: fade .18s ease-out; }
+.modal { animation: rise .26s cubic-bezier(.2, .7, .3, 1); }
+details.section > .inner { animation: rise .2s ease-out; }
+details.section > summary { transition: background-color .15s; }
+details.section > summary:hover { background: var(--surface-2); }
+
+.btn { transition: background-color .15s, border-color .15s, color .15s, transform .1s, opacity .15s; }
+.btn:active:not(:disabled) { transform: scale(.98); }
+input, textarea, select { transition: border-color .15s, box-shadow .15s; }
+input:focus, textarea:focus, select:focus { box-shadow: 0 0 0 3px var(--accent-soft); }
+.tabbar button { transition: background-color .18s, color .18s; }
+.tabbar button svg { transition: transform .18s; }
+.tabbar button:hover svg { transform: translateY(-1px); }
+.steps span { transition: background-color .35s; }
+.chip { transition: background-color .15s; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+  .spinner { animation: spin 2s linear infinite !important; }
+}
