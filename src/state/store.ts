@@ -20,6 +20,7 @@ import { AIProviderError } from "../core/ai/AIProvider";
 import * as store from "../core/storage/db";
 import { buildItemCatalog, buildResume } from "../core/tailor/buildResume";
 import { applyProposals, withAutoAcceptance } from "../core/tailor/proposals";
+import { supportedKeywords } from "../core/tailor/evidence";
 import { analyzeJob, generateCompanionDocs, proposeChanges } from "../core/tailor/pipeline";
 import { buildDemoBase, buildDemoProfiles } from "../core/demo/demoData";
 
@@ -290,7 +291,7 @@ export const useApp = create<AppState>()(immer((set, get) => {
         const { base, settings, session } = get();
         const analysis = await analyzeJob(session.job, base, profile, settings, controller.signal);
         const baseSnapshot = buildResume(base, profile);
-        baseSnapshot.atsKeywords = analysis.atsKeywords;
+        baseSnapshot.atsKeywords = supportedKeywords(analysis.atsKeywords, base);
 
         if (analysis.questions.length > 0) {
           set((s) => {
@@ -360,7 +361,13 @@ export const useApp = create<AppState>()(immer((set, get) => {
     },
 
     setAllProposals(status) {
-      set((s) => { for (const p of s.session.proposals) p.status = status; });
+      set((s) => {
+        for (const p of s.session.proposals) {
+          // "Accept all" never sweeps in a flagged overstatement.
+          if (status === "accepted" && p.warnings.length) continue;
+          p.status = status;
+        }
+      });
     },
 
     applyAccepted() {

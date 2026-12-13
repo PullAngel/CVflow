@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { applyProposals, validateProposals } from "../tailor/proposals";
+import { supportedKeywords } from "../tailor/evidence";
 import { buildItemCatalog, buildResume } from "../tailor/buildResume";
 import { buildDemoBase, buildDemoProfiles } from "../demo/demoData";
 import type { ChangeProposal } from "../domain/model";
@@ -33,7 +34,7 @@ describe("validateProposals (firewall anti-invención)", () => {
     );
     expect(proposals).toHaveLength(0);
     expect(discarded).toHaveLength(1);
-    expect(discarded[0].why).toMatch(/no existe en tu base/i);
+    expect(discarded[0].why).toMatch(/no existe en tu experiencia/i);
   });
 
   it("descarta propuestas con palabras prohibidas del perfil", () => {
@@ -62,6 +63,44 @@ describe("validateProposals (firewall anti-invención)", () => {
     );
     expect(proposals).toHaveLength(0);
     expect(discarded).toHaveLength(1);
+  });
+
+  it.each([
+    "Experto en Kubernetes.",
+    "Automatización con Selenium, Cypress y Jenkins.",
+    "Desarrollo en Python y despliegues con Docker sobre Azure.",
+    "experiencia en docker y kubernetes",
+    "Reduje los defectos un 90% en un equipo de 25 personas.",
+    "Desarrollo en JavaScript y Java.",
+  ])("descarta invenciones: %s", (after) => {
+    const { proposals } = validateProposals([raw({ after })], base, profile);
+    expect(proposals).toHaveLength(0);
+  });
+
+  it("el 'before' que escribe la IA no sirve como prueba", () => {
+    const { proposals } = validateProposals(
+      [raw({ before: "Kubernetes", after: "Trabajo con Kubernetes." })], base, profile,
+    );
+    expect(proposals).toHaveLength(0);
+  });
+
+  it("acepta lo que el usuario respondió, no lo que la IA preguntó", () => {
+    const after = "Pruebas sobre contenedores Docker.";
+    const ask = (answer: string) =>
+      validateProposals([raw({ after })], base, profile, undefined, `P: ¿Usas Docker?\nR: ${answer}`).proposals;
+    expect(ask("(sin respuesta)")).toHaveLength(0);
+    expect(ask("Sí, Docker en mi último proyecto")).toHaveLength(1);
+  });
+
+  it("marca las inflaciones de rol sin palabras técnicas nuevas", () => {
+    const { proposals } = validateProposals(
+      [raw({ after: "Lideré las pruebas con SQL." })], base, profile,
+    );
+    expect(proposals[0].warnings).toContain("Lideré");
+  });
+
+  it("los metadatos ATS solo llevan palabras clave respaldadas", () => {
+    expect(supportedKeywords(["SQL", "Kubernetes", "Playwright"], base)).toEqual(["SQL", "Playwright"]);
   });
 
   it("limita la cantidad de propuestas a maxAutoChanges", () => {

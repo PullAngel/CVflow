@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useApp } from "./state/store";
+import { Icon } from "./ui/components/Icons";
 import { startSessionAutosave } from "./state/sessionAutosave";
 import { ErrorBoundary } from "./ui/components/ErrorBoundary";
 import { TailorPage } from "./ui/pages/Tailor";
@@ -10,12 +11,12 @@ import { SettingsPage } from "./ui/pages/Settings";
 
 type Tab = "tailor" | "base" | "profiles" | "history" | "settings";
 
-const TABS: { tab: Tab; label: string; glyph: string }[] = [
-  { tab: "tailor", label: "Adaptar", glyph: "⌁" },
-  { tab: "base", label: "Base", glyph: "◈" },
-  { tab: "profiles", label: "Perfiles", glyph: "▤" },
-  { tab: "history", label: "Historial", glyph: "⧗" },
-  { tab: "settings", label: "Ajustes", glyph: "⚙" },
+const TABS: { tab: Tab; label: string }[] = [
+  { tab: "tailor", label: "Adaptar" },
+  { tab: "base", label: "Experiencia" },
+  { tab: "profiles", label: "Perfiles" },
+  { tab: "history", label: "Historial" },
+  { tab: "settings", label: "Ajustes" },
 ];
 
 export default function App() {
@@ -43,7 +44,7 @@ export default function App() {
             aria-current={tab === t.tab ? "page" : undefined}
             onClick={() => setTab(t.tab)}
           >
-            <span className="glyph" aria-hidden>{t.glyph}</span>
+            <Icon name={t.tab} />
             <span>{t.label}</span>
           </button>
         ))}
@@ -51,7 +52,7 @@ export default function App() {
       <main className="shell-main">
         {/* Per-page boundaries: a crash in one view leaves the rest usable. */}
         {tab === "tailor" && (
-          <ErrorBoundary label="Adaptar"><TailorPage onOpenSettings={() => setTab("settings")} /></ErrorBoundary>
+          <ErrorBoundary label="Adaptar"><TailorPage onOpenSettings={() => setTab("settings")} onOpenBase={() => setTab("base")} /></ErrorBoundary>
         )}
         {tab === "base" && <ErrorBoundary label="Base"><BasePage /></ErrorBoundary>}
         {tab === "profiles" && <ErrorBoundary label="Perfiles"><ProfilesPage /></ErrorBoundary>}

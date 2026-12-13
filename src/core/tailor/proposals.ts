@@ -2,9 +2,9 @@
  * Proposal validation + deterministic application.
  *
  * validateProposals()  — the anti-fabrication firewall. Prompts alone are
- *   never trusted: any proposal whose "after" text introduces a technology
- *   or skill that does not exist in the Professional Base is discarded, and
- *   forbidden words are enforced locally.
+ *   never trusted: any proposal whose "after" text introduces a technology,
+ *   name or figure the user's material does not back is discarded (see
+ *   evidence.ts), overstatements are flagged, and forbidden words enforced.
  *
  * applyProposals()     — pure function. Accepted/edited proposals are folded
  *   into the snapshot with no AI involved, so the user reviews exactly what
@@ -14,55 +14,11 @@ import {
   id, type ChangeProposal, type ProfessionalBase, type ResumeSnapshot, type Profile,
   type SectionId, type SnapshotItem,
 } from "../domain/model";
+import { buildEvidence, inflationWords, unsupportedTerms } from "./evidence";
 
 export type ItemCatalog = Map<string, { sectionId: SectionId; sectionTitle: string; item: SnapshotItem }>;
 
 /* ------------------------------- validation -------------------------------- */
-
-/** Known tech-ish vocabulary extracted from the base (lowercased). */
-function baseVocabulary(base: ProfessionalBase): Set<string> {
-  const v = new Set<string>();
-  // Trim BEFORE testing for emptiness: a skill named "   " is truthy but
-  // normalises to "", and an empty string is a substring of every token, so
-  // one blank entry anywhere in the base silently disabled the whole
-  // fabrication check below.
-  const add = (s: string) => {
-    const t = s?.toLowerCase().trim();
-    if (t) v.add(t);
-  };
-  base.skills.forEach((s) => add(s.name));
-  base.experiences.forEach((e) => e.technologies.forEach(add));
-  base.projects.forEach((p) => p.technologies.forEach(add));
-  base.certifications.forEach((c) => add(c.name));
-  base.courses.forEach((c) => add(c.name));
-  return v;
-}
-
-/**
- * A conservative fabrication check: tokens that look like technology names
- * (capitalised, dotted, or acronym-like) appearing in `after` must already
- * exist somewhere in the base or in the `before` text.
- */
-function looksFabricated(after: string, before: string, vocab: Set<string>): string | null {
-  const techLike = after.match(/\b(?:[A-Z][A-Za-z0-9+#.]{1,24}|[A-Z]{2,10})\b/g) ?? [];
-  const beforeLower = before.toLowerCase();
-  const terms = [...vocab];
-  for (const token of techLike) {
-    const t = token.toLowerCase();
-    if (t.length < 3) continue;
-    if (beforeLower.includes(t)) continue;
-    if (vocab.has(t)) continue;
-    // Partial matches only for terms long enough to be meaningful: a
-    // two-letter skill like "Go" would otherwise wave through "Google",
-    // "Django" and "MongoDB" as if they were in the base.
-    if (terms.some((v) => v.length >= 3 && (v.includes(t) || t.includes(v)))) continue;
-    // Common non-tech words in both languages are ignored.
-    if (/^(the|and|for|with|una|los|las|del|con|para|profesional|experiencia|equipo|empresa)$/i.test(t)) continue;
-    if (/^[A-Z][a-z]+$/.test(token)) continue; // ordinary capitalised word (sentence start, etc.)
-    return token;
-  }
-  return null;
-}
 
 export interface ValidationResult {
   proposals: ChangeProposal[];
@@ -74,8 +30,19 @@ export function validateProposals(
   base: ProfessionalBase,
   profile: Profile,
   catalog?: ItemCatalog,
+  userAnswers = "",
 ): ValidationResult {
-  const vocab = baseVocabulary(base);
+  // Only the answers count, not the questions: "¿Usas Docker?" is the AI
+  // talking, "R: sí, Docker" is the user.
+  const answers = userAnswers
+    .split("\n")
+    .filter((line) => line.startsWith("R:") && !line.includes("(sin respuesta)"));
+  const evidence = buildEvidence(base, [
+    ...answers,
+    profile.rules.headlineOverride,
+    profile.rules.summaryOverride,
+    ...profile.overrides.map((o) => o.textOverride),
+  ]);
   const forbidden = profile.rules.forbiddenWords.map((w) => w.toLowerCase());
   const proposals: ChangeProposal[] = [];
   const discarded: ValidationResult["discarded"] = [];
@@ -94,6 +61,7 @@ export function validateProposals(
       before: p.before ?? "",
       after: p.after ?? "",
       orderedList: p.orderedList ?? [],
+      warnings: [],
       status: "pending",
     };
 
@@ -103,15 +71,28 @@ export function validateProposals(
       continue;
     }
     if (proposal.kind === "include-item" && !catalog?.has(proposal.itemId)) {
-      discarded.push({ description: proposal.description, why: "Referencia un ítem que no existe en tu base profesional." });
+      discarded.push({ description: proposal.description, why: "Referencia un ítem que no existe en tu experiencia." });
+      continue;
+    }
+    const target = catalog?.get(proposal.itemId)?.item;
+    if (
+      (proposal.kind === "rewrite-item" || proposal.kind === "trim-item") &&
+      proposal.before && target &&
+      proposal.before !== target.body && !target.bullets.includes(proposal.before)
+    ) {
+      discarded.push({ description: proposal.description, why: "El texto que dice reemplazar no coincide con tu CV." });
       continue;
     }
     if (proposal.after) {
-      const fab = looksFabricated(proposal.after, proposal.before, vocab);
-      if (fab) {
-        discarded.push({ description: proposal.description, why: `Introduce "${fab}", que no existe en tu base profesional.` });
+      const unknown = unsupportedTerms(proposal.after, evidence);
+      if (unknown.length) {
+        discarded.push({
+          description: proposal.description,
+          why: `Introduce "${unknown.join('", "')}", que no existe en tu experiencia.`,
+        });
         continue;
       }
+      proposal.warnings = inflationWords(proposal.after, evidence);
     }
     proposals.push(proposal);
     if (proposals.length >= profile.rules.maxAutoChanges) break;
@@ -183,7 +164,7 @@ export function applyProposals(
         if (!item) break;
         if (p.before && item.bullets.includes(p.before)) {
           item.bullets = item.bullets.map((b) => (b === p.before ? p.after : b)).filter(Boolean);
-        } else {
+        } else if (!p.before || p.before === item.body) {
           item.body = p.after;
         }
         break;

@@ -4,6 +4,7 @@ import { Field } from "../components/shared";
 import {
   defaultFileBase, downloadMarkdown, downloadPlainText, sanitizeFileBase, toDocx, toPdf,
 } from "../../core/export";
+import { buildEvidence, unsupportedTerms } from "../../core/tailor/evidence";
 
 /**
  * Final review before export. One screen to confirm profile, language,
@@ -86,7 +87,7 @@ export function ExportStep({ onBack }: { onBack: () => void }) {
         <p className="muted small" style={{ marginTop: 8 }} role="status">
           {exported
             ? `✓ ${exported} exportado · versión guardada en el historial.`
-            : "El PDF incluye metadatos limpios (título, autor, keywords ATS de esta oferta). Al exportar, la versión se guarda automáticamente en el historial."}
+            : "El PDF incluye metadatos limpios (título, autor, y las palabras clave de la oferta que tu experiencia respalda). Al exportar, la versión se guarda automáticamente en el historial."}
         </p>
       </div>
 
@@ -105,6 +106,8 @@ function CompanionDocsSection() {
   const companion = useApp((st) => st.session.companion);
   const busy = useApp((st) => st.session.busy);
   const buildCompanion = useApp((st) => st.buildCompanion);
+  const base = useApp((st) => st.base);
+  const company = useApp((st) => st.session.job.company);
 
   const [wantEmail, setWantEmail] = useState(true);
   const [wantLetter, setWantLetter] = useState(true);
@@ -128,13 +131,25 @@ function CompanionDocsSection() {
     );
   }
 
+  const unverified = companion
+    ? unsupportedTerms(
+        [companion.email.subject, companion.email.body, companion.coverLetter, companion.linkedinMessage].join("\n"),
+        buildEvidence(base, [company, analysis.roleTitle]),
+      )
+    : [];
+
   return (
     <div className="card">
       <h2>Documentos de postulación</h2>
       <p className="muted small">
-        Generados solo con información verificada de tu base; tu nombre se inserta localmente,
-        nunca viaja a la IA.
+        Los redacta la IA a partir de tu CV: léelos antes de enviarlos. Tu nombre se inserta
+        localmente, nunca viaja a la IA.
       </p>
+      {unverified.length > 0 && (
+        <div className="warning" role="alert">
+          Comprueba estos términos, que no aparecen en tu experiencia: {unverified.join(", ")}.
+        </div>
+      )}
 
       <div className="row" role="group" aria-label="Documentos a generar">
         <label className="row" style={{ cursor: "pointer" }}>

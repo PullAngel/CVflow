@@ -2,6 +2,20 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es/). Versionado [SemVer](https://semver.org/lang/es/).
 
+## [1.3.0] — el firewall anti-invención no cumplía, e interfaz corporativa
+
+### Corregido
+- **El validador dejaba pasar tecnologías y cifras inventadas** (Kubernetes, Docker, Python, "90%"): eximía toda palabra con mayúscula inicial, no miraba números, aceptaba coincidencias parciales ("Java" autorizaba "JavaScript") y daba por bueno el `before` escrito por la propia IA. La evidencia sale ahora solo de la base y de lo que el usuario escribió (`core/tailor/evidence.ts`). Es una heurística: no garantiza detectar toda exageración.
+- Las inflaciones de rol ("lideré", "experto") se marcan y "Aceptar todos" no las incluye.
+- Las palabras clave de la oferta ya no se escriben en los metadatos del PDF/DOCX si la base no las respalda.
+- Carta, correo y LinkedIn avisan de términos que no están en la base.
+- Una respuesta a las preguntas de la IA ya cuenta como evidencia.
+- Campos de listas (enlaces, intereses, prioridades, palabras prohibidas) borraban el separador al teclear.
+- Eliminar experiencia pide confirmación.
+
+### Cambiado
+- Tema claro corporativo, iconos SVG, "Base" pasa a llamarse "Experiencia" y el inicio vacío muestra los tres pasos.
+
 ## [1.2.8] — "Probar conexión" no podía pasar nunca
 
 El botón de prueba pedía `maxOutputTokens: 10`. En cualquier modelo actual, que razona antes de responder y cobra ese razonamiento contra el mismo presupuesto que el texto visible, esos 10 tokens se agotan pensando: la prueba reportaba fallo para un modelo que funcionaba perfectamente. El `maxOutputTokens` por defecto subido en 1.2.6 no lo salvaba, porque el llamador lo pisaba explícitamente.

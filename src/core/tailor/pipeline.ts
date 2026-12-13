@@ -111,7 +111,7 @@ export async function proposeChanges(
     proposalsResponseSchema,
     signal,
   );
-  return { ...validateProposals(raw, base, profile, catalog), catalog };
+  return { ...validateProposals(raw, base, profile, catalog, userAnswers), catalog };
 }
 
 export async function generateCompanionDocs(

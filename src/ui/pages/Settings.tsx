@@ -84,7 +84,7 @@ export function SettingsPage() {
   };
 
   const onImportFile = async (file: File) => {
-    if (!confirm("Importar reemplazará tu Base Profesional, perfiles y versiones actuales por los del respaldo. ¿Continuar?")) return;
+    if (!confirm("Importar reemplazará tu experiencia, perfiles y versiones actuales por los del respaldo. ¿Continuar?")) return;
     const result = await importBackup(await file.text());
     setImportMsg(result.ok ? "✓ Respaldo importado correctamente." : result.error);
     if (result.ok) await init();
@@ -169,14 +169,14 @@ export function SettingsPage() {
         <h2>Modo demo</h2>
         {settings.demoLoaded ? (
           <>
-            <p className="muted small">El perfil ficticio “Alex Rivera” está cargado. Eliminarlo borra la base, los perfiles y las versiones demo (tu API key se conserva).</p>
+            <p className="muted small">El perfil ficticio “Alex Rivera” está cargado. Eliminarlo borra la experiencia, los perfiles y las versiones demo (tu API key se conserva).</p>
             <button className="btn danger" onClick={() => { if (confirm("¿Eliminar los datos demo y comenzar desde cero?")) void removeDemo(); }}>
               Eliminar datos demo
             </button>
           </>
         ) : (
           <>
-            <p className="muted small">Carga una Base Profesional ficticia completa y dos perfiles listos para probar todo el flujo.</p>
+            <p className="muted small">Carga una experiencia ficticia completa y dos perfiles listos para probar todo el flujo.</p>
             <button className="btn" onClick={() => void loadDemo()}
               disabled={hasData}>
               Cargar modo demo

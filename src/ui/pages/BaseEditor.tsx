@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { useApp } from "../../state/store";
-import { Field, Modal } from "../components/shared";
+import { Field, ListField, Modal, splitList } from "../components/shared";
 import { EntityForm } from "../components/EntityForm";
 import {
   certificationFields, courseFields, educationFields,
@@ -34,7 +34,7 @@ export function BasePage() {
 
   return (
     <div>
-      <h1>Base Profesional</h1>
+      <h1>Mi experiencia</h1>
       <p className="muted small">Tu única fuente de verdad. Todos los perfiles, CVs y cartas se generan desde aquí. Se guarda solo en este dispositivo.</p>
 
       <PersonalSection />
@@ -181,6 +181,18 @@ function LivingProfileDialog(props: { label: string; onDone: (excludedProfileIds
 
 /* ------------------------------- sub-sections ------------------------------- */
 
+/** A bare URL is a valid line too: the label comes from the site. */
+function parseLinks(text: string): ProfessionalBase["personal"]["links"] {
+  return splitList("\n")(text).map((line) => {
+    const [first, second] = line.split("|").map((x) => x.trim());
+    const url = second ?? first;
+    const kind: ProfessionalBase["personal"]["links"][number]["kind"] =
+      /linkedin/i.test(url) ? "linkedin" : /github/i.test(url) ? "github" : "other";
+    const label = second !== undefined ? first : kind === "other" ? "Web" : kind === "github" ? "GitHub" : "LinkedIn";
+    return { id: id(), label, url, kind };
+  }).filter((l) => l.url);
+}
+
 function PersonalSection() {
   const base = useApp((s) => s.base);
   const setBase = useApp((s) => s.setBase);
@@ -196,17 +208,13 @@ function PersonalSection() {
         <Field label="Teléfono (nunca se envía a la IA)" value={p.phone} onChange={(v) => set({ phone: v })} />
         <Field label="Ubicación" value={p.location} onChange={(v) => set({ location: v })} />
         <Field label="Resumen profesional por defecto" textarea value={p.summary} onChange={(v) => set({ summary: v })} />
-        <Field
+        <ListField<ProfessionalBase["personal"]["links"][number]>
           label="Enlaces (uno por línea: Etiqueta | URL)"
           textarea
-          value={p.links.map((l) => `${l.label} | ${l.url}`).join("\n")}
-          onChange={(v) => set({
-            links: v.split("\n").filter((l) => l.includes("|")).map((line) => {
-              const [label, url] = line.split("|").map((x) => x.trim());
-              const kind = /linkedin/i.test(url) ? "linkedin" : /github/i.test(url) ? "github" : "other";
-              return { id: id(), label, url, kind: kind as "linkedin" | "github" | "other" };
-            }),
-          })}
+          initial={p.links}
+          format={(links) => links.map((l) => `${l.label} | ${l.url}`).join("\n")}
+          parse={parseLinks}
+          onChange={(links) => set({ links })}
         />
       </div>
     </details>
@@ -239,7 +247,7 @@ function ExperienceSection({ onAdded }: { onAdded: (itemIds: string[], label: st
                   <b>{e.role} — {e.company}</b>
                   <div className="row">
                     <button className="btn ghost" onClick={() => setEditingId(e.id)}>Editar</button>
-                    <button className="btn ghost danger" onClick={() => void setBase({ ...base, experiences: base.experiences.filter((x) => x.id !== e.id) })}>Eliminar</button>
+                    <button className="btn ghost danger" onClick={() => { if (confirm(`¿Eliminar la experiencia «${e.role} — ${e.company}»?`)) void setBase({ ...base, experiences: base.experiences.filter((x) => x.id !== e.id) }); }}>Eliminar</button>
                   </div>
                 </div>
                 <div className="muted small">{e.startDate} – {e.endDate ?? "actual"}</div>
@@ -321,7 +329,7 @@ function SimpleListSection<T extends { id: string }>(props: {
                 <div>{props.render(item)}</div>
                 <span className="row">
                   <button className="btn ghost" onClick={() => { setEditingId(item.id); setAdding(false); }}>Editar</button>
-                  <button className="btn ghost danger" aria-label="Eliminar" onClick={() => props.onDelete(item.id)}>✕</button>
+                  <button className="btn ghost danger" aria-label="Eliminar" onClick={() => { if (confirm("¿Eliminar este elemento de tu experiencia?")) props.onDelete(item.id); }}>✕</button>
                 </span>
               </div>
             )}
@@ -348,8 +356,9 @@ function OtherSection() {
     <details className="section">
       <summary>Otros datos</summary>
       <div className="inner">
-        <Field label="Intereses profesionales (coma)" value={base.interests.join(", ")}
-          onChange={(v) => void setBase({ ...base, interests: v.split(",").map((x) => x.trim()).filter(Boolean) })} />
+        <ListField label="Intereses profesionales (separados por coma)" initial={base.interests}
+          format={(list) => list.join(", ")} parse={splitList(",")}
+          onChange={(interests) => void setBase({ ...base, interests })} />
         <Field label="Disponibilidad" value={base.availability} onChange={(v) => void setBase({ ...base, availability: v })} />
         <div className="row">
           <div style={{ flex: 2 }}><Field label="Expectativa salarial (nunca se envía a la IA)" value={base.salary.amount}

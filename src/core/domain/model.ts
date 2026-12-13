@@ -248,6 +248,8 @@ export const ChangeProposalSchema = z.object({
   after: z.string().default(""),
   /** For reorder kinds: the full ordered list. */
   orderedList: z.array(z.string()).default([]),
+  /** Wording that claims more than the base does; needs a deliberate accept. */
+  warnings: z.array(z.string()).default([]),
   status: z.enum(["pending", "accepted", "rejected", "edited"]).default("pending"),
 });
 

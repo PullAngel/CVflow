@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useApp } from "../../state/store";
-import { Field, PaperPreview, ProposalCard } from "../components/shared";
+import { Field, ListField, PaperPreview, ProposalCard, splitList } from "../components/shared";
 import { ExportStep } from "./TailorExport";
 import type { ResumeSnapshot } from "../../core/domain/model";
 import { compatibility, hasCompatibility } from "../../core/tailor/compatibility";
@@ -8,7 +8,7 @@ import { estimateLength } from "../../core/export/estimate";
 
 const STEP_COUNT = 4; // oferta → propuestas → edición → exportación
 
-export function TailorPage({ onOpenSettings }: { onOpenSettings: () => void }) {
+export function TailorPage({ onOpenSettings, onOpenBase }: { onOpenSettings: () => void; onOpenBase: () => void }) {
   // One selector per value: typing in the job textarea must not re-render
   // the step indicator, the profile picker or anything else on this page.
   const step = useApp((s) => s.session.step);
@@ -22,11 +22,21 @@ export function TailorPage({ onOpenSettings }: { onOpenSettings: () => void }) {
 
   if (!hasProfiles) {
     return (
-      <div className="empty card">
-        <span className="glyph">⌁</span>
-        <h2>Todo empieza con un perfil</h2>
-        <p className="muted">Crea tu Base Profesional y al menos un perfil, o carga el modo demo desde Ajustes para probar la app en segundos.</p>
-        <button className="btn primary" onClick={() => void loadDemo()}>Cargar modo demo</button>
+      <div className="card start">
+        <h1>Un CV ajustado a cada oferta</h1>
+        <p className="muted">
+          La IA propone los cambios a partir de tu experiencia y tú decides cuáles entran.
+          Tus datos se guardan en este dispositivo.
+        </p>
+        <ol>
+          <li><div><b>Carga tu experiencia</b><span>Una sola vez: puestos, logros, estudios y habilidades.</span></div></li>
+          <li><div><b>Crea un perfil y pega la oferta</b><span>El perfil define idioma, longitud y qué destacar.</span></div></li>
+          <li><div><b>Revisa y descarga</b><span>En PDF o DOCX, listo para enviar.</span></div></li>
+        </ol>
+        <div className="row">
+          <button className="btn primary" onClick={onOpenBase}>Crear mi CV</button>
+          <button className="btn" onClick={() => void loadDemo()}>Ver un ejemplo</button>
+        </div>
       </div>
     );
   }
@@ -97,7 +107,7 @@ function InputStep({ onOpenSettings }: { onOpenSettings: () => void }) {
     return (
       <div className="card" style={{ textAlign: "center" }}>
         <div className="spinner" />
-        <p className="muted" style={{ marginTop: 10 }}>Analizando la oferta y comparándola con tu base…</p>
+        <p className="muted" style={{ marginTop: 10 }}>Analizando la oferta y comparándola con tu experiencia…</p>
         <button className="btn ghost" onClick={cancelAnalysis}>Cancelar</button>
       </div>
     );
@@ -201,7 +211,7 @@ function QuestionsStep() {
     <div className="stack">
       <div className="card">
         <h2>Antes de continuar, falta información</h2>
-        <p className="muted small">La IA no inventa nada: si la oferta pide algo que no está claro en tu base, lo pregunta primero. Puedes dejar respuestas vacías.</p>
+        <p className="muted small">La IA no inventa nada: si la oferta pide algo que no está claro en tu experiencia, lo pregunta primero. Puedes dejar respuestas vacías.</p>
         {questions.map((q, i) => (
           <Field key={i} label={q} value={answers[i] ?? ""}
             onChange={(v) => setAnswers(answers.map((a, j) => (j === i ? v : a)))} />
@@ -244,7 +254,7 @@ function AnalysisSummary() {
             <span className="score-bar"><span style={{ width: `${fit.score}%` }} /></span>
           </div>
           <p className="muted small" style={{ marginTop: 4 }}>
-            {SCORE_LABEL[fit.level]}: tu base respalda {fit.matched} de {fit.matched + fit.missing} requisitos
+            {SCORE_LABEL[fit.level]}: tu experiencia respalda {fit.matched} de {fit.matched + fit.missing} requisitos
             detectados{fit.missing > 0 ? `. Faltan ${fit.missing}, y CVFlow no los inventará.` : "."}
           </p>
         </div>
@@ -253,7 +263,7 @@ function AnalysisSummary() {
         <div><span className="muted small">Cumples: </span>{a.matched.map((m) => <span key={m} className="chip ok">{m}</span>)}</div>
       )}
       {a.missing.length > 0 && (
-        <div><span className="muted small">No está en tu base: </span>{a.missing.map((m) => <span key={m} className="chip miss">{m}</span>)}</div>
+        <div><span className="muted small">No está en tu experiencia: </span>{a.missing.map((m) => <span key={m} className="chip miss">{m}</span>)}</div>
       )}
       {a.atsKeywords.length > 0 && (
         <div><span className="muted small">Keywords ATS: </span>{a.atsKeywords.slice(0, 14).map((k) => <span key={k} className="chip">{k}</span>)}</div>
@@ -336,8 +346,9 @@ function EditStep() {
               <summary>{sec.title}</summary>
               <div className="inner">
                 {sec.inline.length > 0 && (
-                  <Field label="Elementos (separados por ·)" value={sec.inline.join(" · ")}
-                    onChange={(v) => patch((d) => { d.sections[si].inline = v.split("·").map((x) => x.trim()).filter(Boolean); })} />
+                  <ListField label="Elementos (separados por ·)" initial={sec.inline}
+                    format={(list) => list.join(" · ")} parse={splitList("·")}
+                    onChange={(inline) => patch((d) => { d.sections[si].inline = inline; })} />
                 )}
                 {sec.items.map((item, ii) => (
                   <div key={item.id} style={{ marginBottom: 12 }}>

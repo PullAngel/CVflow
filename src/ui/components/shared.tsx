@@ -20,6 +20,25 @@ export function Field(props: {
   );
 }
 
+/**
+ * A text box backed by a list. It keeps the raw text locally: rebuilding the
+ * value from the parsed list on every keystroke erased the separator being
+ * typed, so a second item could only be pasted.
+ */
+export function ListField<T>(props: {
+  label: string; initial: T[]; format: (list: T[]) => string; parse: (text: string) => T[];
+  onChange: (list: T[]) => void; textarea?: boolean; placeholder?: string;
+}) {
+  const [text, setText] = useState(() => props.format(props.initial));
+  return (
+    <Field label={props.label} textarea={props.textarea} placeholder={props.placeholder} value={text}
+      onChange={(v) => { setText(v); props.onChange(props.parse(v)); }} />
+  );
+}
+
+export const splitList = (separator: string) => (text: string) =>
+  text.split(separator).map((x) => x.trim()).filter(Boolean);
+
 export function Modal(props: { title: string; onClose: () => void; children: ReactNode }) {
   return (
     <div className="modal-backdrop" onClick={props.onClose}>
@@ -118,6 +137,11 @@ export function ProposalCard(props: {
       </div>
       <div style={{ margin: "4px 0 2px", fontWeight: 600, fontSize: ".92rem" }}>{p.description}</div>
       {p.reason && <div className="muted small">{p.reason}</div>}
+      {p.warnings.length > 0 && (
+        <div className="warning" role="note">
+          Revisa antes de aceptar: «{p.warnings.join("», «")}» afirma más de lo que dice tu experiencia.
+        </div>
+      )}
 
       {(p.before || p.after) && !editing && (
         p.before && p.after

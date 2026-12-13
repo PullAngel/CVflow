@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useApp } from "../../state/store";
-import { Field, Modal, PaperPreview } from "../components/shared";
+import { Field, ListField, Modal, PaperPreview, splitList } from "../components/shared";
 import { buildResume } from "../../core/tailor/buildResume";
 import { id, ProfileSchema, type Profile, type SectionId } from "../../core/domain/model";
 
@@ -27,11 +27,11 @@ export function ProfilesPage() {
         <h1>Perfiles</h1>
         <button className="btn primary" onClick={newProfile}>+ Nuevo perfil</button>
       </div>
-      <p className="muted small">Un perfil no es un documento: es una configuración sobre tu Base Profesional. Si editas la base, todos los perfiles se actualizan.</p>
+      <p className="muted small">Un perfil no es un documento: es una configuración sobre tu experiencia. Si la editas, todos los perfiles se actualizan.</p>
 
       {profiles.length === 0 && (
         <div className="empty card">
-          <span className="glyph">▤</span>
+          
           <p className="muted">Crea perfiles como “QA”, “QA + SQL” o “Ciberseguridad”, cada uno con sus propias reglas de idioma, tono y prioridades.</p>
         </div>
       )}
@@ -144,14 +144,16 @@ function ProfileEditor(props: { profile: Profile; onSave: (p: Profile) => void; 
           </select>
         </label>
       </div>
-      <Field label="Prioridad de habilidades (coma, en orden)" value={p.rules.skillPriority.join(", ")}
-        onChange={(v) => setRules({ skillPriority: v.split(",").map((x) => x.trim()).filter(Boolean) })} />
-      <Field label="Palabras prohibidas (coma)" value={p.rules.forbiddenWords.join(", ")}
-        onChange={(v) => setRules({ forbiddenWords: v.split(",").map((x) => x.trim()).filter(Boolean) })} />
-      <Field label="Titular propio del perfil (vacío = usar el de la base)"
+      <ListField label="Prioridad de habilidades (separadas por coma, en orden)" initial={p.rules.skillPriority}
+        format={(list) => list.join(", ")} parse={splitList(",")}
+        onChange={(skillPriority) => setRules({ skillPriority })} />
+      <ListField label="Palabras prohibidas (separadas por coma)" initial={p.rules.forbiddenWords}
+        format={(list) => list.join(", ")} parse={splitList(",")}
+        onChange={(forbiddenWords) => setRules({ forbiddenWords })} />
+      <Field label="Titular propio del perfil (vacío = usar el de tu experiencia)"
         placeholder="Ej: Junior Cybersecurity Analyst | QA Analyst"
         value={p.rules.headlineOverride} onChange={(v) => setRules({ headlineOverride: v })} />
-      <Field label="Resumen profesional propio (vacío = usar el de la base)" textarea
+      <Field label="Resumen profesional propio (vacío = usar el de tu experiencia)" textarea
         value={p.rules.summaryOverride} onChange={(v) => setRules({ summaryOverride: v })} />
 
       <h3 style={{ marginTop: 12 }}>Orden y visibilidad de secciones</h3>
@@ -173,7 +175,7 @@ function ProfileEditor(props: { profile: Profile; onSave: (p: Profile) => void; 
       {base.experiences.length > 0 && (
         <>
           <h3 style={{ marginTop: 12 }}>Experiencias en este perfil</h3>
-          <p className="muted small">Puedes darle a cada experiencia un texto propio para este perfil sin modificar la base (vacío = usar el texto de la base).</p>
+          <p className="muted small">Puedes darle a cada experiencia un texto propio para este perfil sin modificar el original (vacío = usar el original).</p>
           {base.experiences.map((e) => {
             const override = p.overrides.find((o) => o.itemId === e.id);
             return (
