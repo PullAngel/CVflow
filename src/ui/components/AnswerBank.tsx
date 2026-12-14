@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useApp } from "../../state/store";
 import { Field } from "./shared";
-import { answerFor, editAnswer, suggestedAnswers } from "../../core/kit/answers";
+import { editAnswer, relevantAnswers, suggestedAnswers } from "../../core/kit/answers";
 import { id, type Answer } from "../../core/domain/model";
 
 const copy = (text: string) => navigator.clipboard?.writeText(text);
@@ -65,10 +65,9 @@ export function AnswerBankEditor() {
 /** The answered questions, ready to paste into the form being filled. */
 export function AnswerBankCopy({ profileId }: { profileId: string }) {
   const kit = useApp((s) => s.kit);
+  const posting = useApp((s) => s.session.job.rawText);
   const [copied, setCopied] = useState("");
-  const answered = kit.answers
-    .map((a) => ({ ...a, ...answerFor(a, profileId) }))
-    .filter((a) => a.short || a.long);
+  const answered = relevantAnswers(kit, posting, profileId);
   const button = (key: string, label: string, text: string) => (
     <button className="btn" onClick={() => { void copy(text); setCopied(key); }}>
       {copied === key ? "Copiado" : label}
@@ -83,7 +82,10 @@ export function AnswerBankCopy({ profileId }: { profileId: string }) {
       )}
       {answered.map((a) => (
         <div key={a.id} className="spread" style={{ marginBottom: 8 }}>
-          <span><b className="small">{a.question}</b><br />{a.short || a.long}</span>
+          <span>
+            <b className="small">{a.question}</b>{a.asked && <span className="chip">el aviso lo menciona</span>}
+            <br />{a.short || a.long}
+          </span>
           <span className="row">
             {a.short && button(`${a.id}s`, "Copiar", a.short)}
             {a.long && button(`${a.id}l`, a.short ? "Copiar larga" : "Copiar", a.long)}

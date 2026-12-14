@@ -183,7 +183,9 @@ export function buildCompanionPrompt(
 {
  "email": { "subject": string, "body": string },   // correo de postulación, ≤180 palabras
  "coverLetter": string,                            // carta de presentación, 250–350 palabras
- "linkedinMessage": string                         // mensaje breve, ≤60 palabras
+ "referralMessage": string,                        // pide que [Contacto] te refiera, ≤60 palabras
+ "recruiterMessage": string,                       // a quien recluta, saluda a [Contacto], ≤60 palabras
+ "whyCompany": string                              // nota "¿por qué esta empresa?", ≤60 palabras; solo con lo que dicen el puesto y el CV
 }`,
     },
   ];

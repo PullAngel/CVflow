@@ -17,7 +17,7 @@ const session = (patch: Partial<SessionState> = {}): SessionState => ({
   job: JobPostingSchema.parse({ id: "j", rawText: "", createdAt: 0 }),
   analysis: null, proposals: [], discarded: [],
   baseSnapshot: null, finalSnapshot: null, companion: null,
-  profileId: "", updatedAt: 0, busy: false, error: "",
+  versionId: "", contact: "", profileId: "", updatedAt: 0, busy: false, error: "",
   ...patch,
 });
 

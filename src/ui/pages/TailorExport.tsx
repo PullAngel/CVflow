@@ -30,17 +30,26 @@ export function ExportStep({ onBack }: { onBack: () => void }) {
    * stale one behind.
    */
   const [customFileBase, setCustomFileBase] = useState<string | null>(null);
-  const [versionSaved, setVersionSaved] = useState(false);
   const [exported, setExported] = useState("");
+  const contact = useApp((st) => st.session.contact);
+  const setContact = useApp((st) => st.updateSessionContact);
+  // Kept in the session so leaving this screen never records it twice; a CV
+  // edited since then is a new version.
+  const version = useApp((st) => st.versions.find((v) =>
+    v.id === st.session.versionId && JSON.stringify(v.snapshot) === JSON.stringify(st.session.finalSnapshot)));
+  const sent = Boolean(version?.sentAt);
+  const markSent = useApp((st) => st.markSent);
 
   if (!s || !profile) return null;
   const fileBase = customFileBase ?? defaultFileBase(s, company);
 
   /** Every generation becomes a history version, exactly once per session. */
   const ensureVersion = async () => {
-    if (versionSaved) return;
-    await saveCurrentVersion(sanitizeFileBase(fileBase));
-    setVersionSaved(true);
+    return version?.id ?? await saveCurrentVersion(sanitizeFileBase(fileBase)) ?? "";
+  };
+
+  const registerSent = async () => {
+    await markSent(await ensureVersion(), contact);
   };
 
   const exportAs = async (kind: "pdf" | "docx" | "md" | "txt") => {
@@ -92,9 +101,17 @@ export function ExportStep({ onBack }: { onBack: () => void }) {
         </p>
       </div>
 
-      <CompanionDocsSection />
+      <CompanionDocsSection contact={contact} onContact={setContact} />
 
       <AnswerBankCopy profileId={profile.id} />
+
+      <div className="card">
+        <h2>Cuando la hayas enviado</h2>
+        <p className="muted small">CVflow no envía nada. Anótalo para saber a qué postulaste y a quién escribiste.</p>
+        {sent
+          ? <p role="status">✓ Anotada como enviada en el historial.</p>
+          : <button className="btn" onClick={() => void registerSent()}>Ya la envié</button>}
+      </div>
     </div>
   );
 }
@@ -104,7 +121,7 @@ export function ExportStep({ onBack }: { onBack: () => void }) {
  * own selection state and async lifecycle — keeping it inline made the
  * parent hard to follow for no benefit.
  */
-function CompanionDocsSection() {
+function CompanionDocsSection({ contact, onContact }: { contact: string; onContact: (v: string) => void }) {
   const analysis = useApp((st) => st.session.analysis);
   const companion = useApp((st) => st.session.companion);
   const busy = useApp((st) => st.session.busy);
@@ -113,11 +130,15 @@ function CompanionDocsSection() {
   const company = useApp((st) => st.session.job.company);
 
   const [wantEmail, setWantEmail] = useState(true);
-  const [wantLetter, setWantLetter] = useState(true);
-  const [wantLinkedin, setWantLinkedin] = useState(false);
+  const [wantReferral, setWantReferral] = useState(true);
+  const [wantRecruiter, setWantRecruiter] = useState(false);
+  const [wantWhy, setWantWhy] = useState(true);
+  const [wantLetter, setWantLetter] = useState(false);
 
   const copy = (text: string) => navigator.clipboard?.writeText(text);
-  const anyDoc = wantEmail || wantLetter || wantLinkedin;
+  const anyDoc = wantEmail || wantReferral || wantRecruiter || wantWhy || wantLetter;
+  // The contact's name is filled in here; it is never sent to the AI.
+  const named = (text: string) => (contact.trim() ? text.replace(/\[Contacto\]/g, contact.trim()) : text);
 
   // Manual mode produces a CV without analysing a posting, so there is no
   // job context to write a letter from. Say so plainly instead of offering
@@ -136,7 +157,8 @@ function CompanionDocsSection() {
 
   const unverified = companion
     ? unsupportedTerms(
-        [companion.email.subject, companion.email.body, companion.coverLetter, companion.linkedinMessage].join("\n"),
+        [companion.email.subject, companion.email.body, companion.coverLetter,
+          companion.referralMessage, companion.recruiterMessage, companion.whyCompany].join("\n"),
         buildEvidence(base, [company, analysis.roleTitle]),
       )
     : [];
@@ -154,18 +176,27 @@ function CompanionDocsSection() {
         </div>
       )}
 
-      <div className="row" role="group" aria-label="Documentos a generar">
+      <Field label="Contacto (referido o quien recluta, opcional)" value={contact} onChange={onContact} />
+      <div className="row" role="group" aria-label="Documentos a mostrar">
         <label className="row" style={{ cursor: "pointer" }}>
           <input type="checkbox" style={{ width: "auto" }} checked={wantEmail}
             onChange={(e) => setWantEmail(e.target.checked)} /> Correo
         </label>
         <label className="row" style={{ cursor: "pointer" }}>
-          <input type="checkbox" style={{ width: "auto" }} checked={wantLetter}
-            onChange={(e) => setWantLetter(e.target.checked)} /> Carta
+          <input type="checkbox" style={{ width: "auto" }} checked={wantReferral}
+            onChange={(e) => setWantReferral(e.target.checked)} /> Pedido de referido
         </label>
         <label className="row" style={{ cursor: "pointer" }}>
-          <input type="checkbox" style={{ width: "auto" }} checked={wantLinkedin}
-            onChange={(e) => setWantLinkedin(e.target.checked)} /> LinkedIn
+          <input type="checkbox" style={{ width: "auto" }} checked={wantRecruiter}
+            onChange={(e) => setWantRecruiter(e.target.checked)} /> Mensaje a quien recluta
+        </label>
+        <label className="row" style={{ cursor: "pointer" }}>
+          <input type="checkbox" style={{ width: "auto" }} checked={wantWhy}
+            onChange={(e) => setWantWhy(e.target.checked)} /> ¿Por qué esta empresa?
+        </label>
+        <label className="row" style={{ cursor: "pointer" }}>
+          <input type="checkbox" style={{ width: "auto" }} checked={wantLetter}
+            onChange={(e) => setWantLetter(e.target.checked)} /> Carta
         </label>
       </div>
 
@@ -182,23 +213,25 @@ function CompanionDocsSection() {
           {wantEmail && (
             <DocCard
               title={`Correo · ${companion.email.subject}`}
-              text={companion.email.body}
-              onCopy={() => copy(`${companion.email.subject}\n\n${companion.email.body}`)}
+              text={named(companion.email.body)}
+              onCopy={() => copy(named(`${companion.email.subject}\n\n${companion.email.body}`))}
               open
             />
+          )}
+          {wantReferral && companion.referralMessage && (
+            <DocCard title="Pedido de referido" text={named(companion.referralMessage)} onCopy={() => copy(named(companion.referralMessage))} />
+          )}
+          {wantRecruiter && companion.recruiterMessage && (
+            <DocCard title="Mensaje a quien recluta" text={named(companion.recruiterMessage)} onCopy={() => copy(named(companion.recruiterMessage))} />
+          )}
+          {wantWhy && companion.whyCompany && (
+            <DocCard title="¿Por qué esta empresa?" text={named(companion.whyCompany)} onCopy={() => copy(named(companion.whyCompany))} />
           )}
           {wantLetter && (
             <DocCard
               title="Carta de presentación"
               text={companion.coverLetter}
               onCopy={() => copy(companion.coverLetter)}
-            />
-          )}
-          {wantLinkedin && (
-            <DocCard
-              title="Mensaje para LinkedIn"
-              text={companion.linkedinMessage}
-              onCopy={() => copy(companion.linkedinMessage)}
             />
           )}
         </div>

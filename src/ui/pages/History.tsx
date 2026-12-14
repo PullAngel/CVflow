@@ -39,6 +39,8 @@ export function HistoryPage(props: { onRestore: () => void }) {
               <div className="muted small">
                 {new Date(v.createdAt).toLocaleString()} · {v.snapshot.language === "es" ? "Español" : "English"}
                 {v.jobTitle ? ` · ${v.jobTitle}` : ""}
+                {v.sentAt ? ` · Enviada el ${new Date(v.sentAt).toLocaleDateString()}` : ""}
+                {v.contact ? ` · ${v.contact}` : ""}
               </div>
             </div>
           </div>

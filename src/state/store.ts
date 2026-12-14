@@ -43,7 +43,7 @@ const emptyJob = (): JobPosting =>
 const emptySession = (): SessionState => ({
   step: "input", job: emptyJob(), analysis: null, proposals: [], discarded: [],
   baseSnapshot: null, finalSnapshot: null, companion: null,
-  profileId: "", updatedAt: 0, busy: false, error: "",
+  versionId: "", contact: "", profileId: "", updatedAt: 0, busy: false, error: "",
 });
 
 /** Strip runtime-only fields before persisting. */
@@ -88,7 +88,9 @@ interface AppState {
   applyAccepted(): void;
   updateFinalSnapshot(s: ResumeSnapshot): void;
   buildCompanion(): Promise<void>;
-  saveCurrentVersion(label?: string): Promise<void>;
+  /** Returns the saved version's id. */
+  saveCurrentVersion(label?: string): Promise<string | undefined>;
+  markSent(versionId: string, contact: string): Promise<void>;
   deleteVersion(versionId: string): Promise<void>;
   restoreVersion(v: Version): void;
   resetSession(): Promise<void>;
@@ -96,6 +98,7 @@ interface AppState {
   setSessionStep(step: TailorStep): void;
   wipeEverything(): Promise<void>;
   updateSessionJob(patch: Partial<JobPosting>): void;
+  updateSessionContact(contact: string): void;
 }
 
 export const useApp = create<AppState>()(immer((set, get) => {
@@ -252,6 +255,10 @@ export const useApp = create<AppState>()(immer((set, get) => {
 
     updateSessionJob(patch) {
       set((s) => { Object.assign(s.session.job, patch); });
+    },
+
+    updateSessionContact(contact) {
+      set((s) => { s.session.contact = contact; });
     },
 
     /**
@@ -433,8 +440,19 @@ export const useApp = create<AppState>()(immer((set, get) => {
         snapshot: session.finalSnapshot,
         analysis: session.analysis,
         proposals: session.proposals,
+        sentAt: null,
+        contact: "",
       };
       await store.saveVersion(version);
+      const versions = await store.listVersions();
+      set((s) => { s.versions = versions; s.session.versionId = version.id; });
+      return version.id;
+    },
+
+    async markSent(versionId, contact) {
+      const version = await store.getVersion(versionId);
+      if (!version) return;
+      await store.saveVersion({ ...version, sentAt: Date.now(), contact: contact.trim() });
       const versions = await store.listVersions();
       set((s) => { s.versions = versions; });
     },

@@ -87,3 +87,32 @@ describe("aviso compartido desde el celular", () => {
     expect(sharedJob("")).toBeNull();
   });
 });
+
+describe("requisitos fuera de la lista conocida", () => {
+  it("cuenta como faltante lo que el aviso pide con sus palabras", () => {
+    const { fit } = run("Requisitos:\n- Experiencia en COBOL y Mainframe\n- Manejo de Postman\n- CCNA");
+    expect(fit.missing.sort()).toEqual(["CCNA", "COBOL", "Mainframe"]);
+    expect(fit.have).toEqual(["Postman"]);
+    expect(fit.score).toBe(25);
+  });
+
+  it("reconoce el pedido aunque no haya una sección de requisitos", () => {
+    expect(run("Sumamos a alguien con conocimientos de contabilidad.").fit.missing).toEqual(["contabilidad"]);
+  });
+
+  it("lo que tu experiencia respalda con otras palabras no falta", () => {
+    const { fit } = run("Requisitos:\n- Experiencia en pruebas");
+    expect(fit.missing).toEqual([]);
+    expect(fit.have).toEqual(["pruebas"]);
+  });
+
+  it("muestra tal cual los requisitos que no pudo evaluar", () => {
+    const { fit } = run("Requisitos:\n- Persona proactiva y con muchas ganas de aprender cosas nuevas\n- Java\n\nBeneficios:\n- Prepaga para todo el grupo familiar");
+    expect(fit.unread).toEqual(["Persona proactiva y con muchas ganas de aprender cosas nuevas"]);
+    expect(fit.missing).toEqual([]);
+  });
+
+  it("no toma años, niveles ni relleno como tecnologías", () => {
+    expect(run("Requisitos:\n- Al menos 2 años de experiencia en Postman\n- Inglés B2 excluyente").fit.missing).toEqual(["Inglés"]);
+  });
+});

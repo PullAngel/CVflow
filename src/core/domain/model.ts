@@ -317,6 +317,10 @@ export const VersionSchema = z.object({
   snapshot: ResumeSnapshotSchema,
   analysis: JobAnalysisSchema.nullable().default(null),
   proposals: z.array(ChangeProposalSchema).default([]),
+  /** When the person said they sent it. CVflow never sends anything. */
+  sentAt: z.number().nullable().default(null),
+  /** Who they wrote to, if anyone. */
+  contact: z.string().default(""),
 });
 
 /* ------------------------------ Companion docs ---------------------------- */
@@ -324,7 +328,9 @@ export const VersionSchema = z.object({
 export const CompanionDocsSchema = z.object({
   email: z.object({ subject: z.string().default(""), body: z.string().default("") }).default({}),
   coverLetter: z.string().default(""),
-  linkedinMessage: z.string().default(""),
+  referralMessage: z.string().default(""),
+  recruiterMessage: z.string().default(""),
+  whyCompany: z.string().default(""),
 });
 
 /* ---------------------------- Tailor session ------------------------------ */
@@ -354,6 +360,10 @@ export const TailorSessionSchema = z.object({
   baseSnapshot: ResumeSnapshotSchema.nullable().default(null),
   finalSnapshot: ResumeSnapshotSchema.nullable().default(null),
   companion: CompanionDocsSchema.nullable().default(null),
+  /** The history version this posting was exported as, if it was. */
+  versionId: z.string().default(""),
+  /** Referral or recruiter being written to. Never sent to the AI. */
+  contact: z.string().default(""),
   /** Which profile this session belongs to — restored alongside it. */
   profileId: z.string().default(""),
   updatedAt: z.number().default(0),

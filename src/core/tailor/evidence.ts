@@ -86,7 +86,7 @@ export function buildEvidence(base: ProfessionalBase, extra: string[] = []): Evi
 }
 
 /** Exact word match (plus plural): "Java" must never authorise "JavaScript". */
-function backs(ev: Evidence, word: string): boolean {
+export function backs(ev: Evidence, word: string): boolean {
   const w = plain(word);
   return ev.words.has(w) || ev.words.has(`${w}s`) || (w.endsWith("s") && ev.words.has(w.slice(0, -1)));
 }

@@ -125,9 +125,11 @@ export const companionDocsResponseSchema: ResponseSchema = {
       required: ["subject", "body"],
     },
     coverLetter: str("Carta de presentación. Usa [Nombre] y [Empresa] como marcadores."),
-    linkedinMessage: str("Mensaje breve para LinkedIn. Usa [Nombre] y [Empresa] como marcadores."),
+    referralMessage: str("Pedido de referido a un contacto. Usa [Contacto], [Nombre] y [Empresa]."),
+    recruiterMessage: str("Mensaje a quien recluta. Usa [Contacto], [Nombre] y [Empresa]."),
+    whyCompany: str("Respuesta a ¿por qué esta empresa?. Usa [Empresa] como marcador."),
   },
-  required: ["email", "coverLetter", "linkedinMessage"],
+  required: ["email", "coverLetter", "referralMessage", "recruiterMessage", "whyCompany"],
 };
 
 /* -------------------------------- CV import -------------------------------- */

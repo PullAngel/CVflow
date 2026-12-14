@@ -86,6 +86,12 @@ export function TriageCard() {
         <p className="small"><b>Lo tienes, pero no sale en el CV de este perfil:</b> {fit.hidden.join(", ")}</p>
       )}
       {fit.missing.length > 0 && <p className="small"><b>No está en tu experiencia:</b> {fit.missing.join(", ")}</p>}
+      {fit.unread.length > 0 && (
+        <div className="small" style={{ marginBottom: 8 }}>
+          <b>Revisa estos requisitos, que no pude evaluar y el porcentaje no cuenta:</b>
+          <ul>{fit.unread.map((line) => <li key={line}>{line}</li>)}</ul>
+        </div>
+      )}
       {signals.length > 0 && (
         <p className="small"><b>Ojo, puede ser un aviso poco serio:</b> {signals.join(" ")}</p>
       )}

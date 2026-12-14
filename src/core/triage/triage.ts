@@ -3,12 +3,13 @@
  * without spending quota: the person's own limits, signs that the posting is
  * not a real opening, and how much of what it names they can back.
  *
- * It is a word match, and the screen says so: a requirement that is neither in
- * the base nor in the known technology list is invisible to it.
+ * It is a word match, and the screen says so. Requirement lines it cannot turn
+ * into terms are listed for the person to judge instead of being ignored.
  */
 import type { Preferences, ProfessionalBase, Profile } from "../domain/model";
 import { buildResume } from "../tailor/buildResume";
-import { buildEvidence, TECH, unsupportedTerms } from "../tailor/evidence";
+import { backs, buildEvidence, TECH, unsupportedTerms } from "../tailor/evidence";
+import { requirementsOf } from "./requirements";
 import { monthsWorked } from "../kit/answers";
 import { toPlainText } from "../export/text";
 
@@ -30,6 +31,8 @@ export interface Fit {
   /** In the base, but this profile's CV does not show it. */
   hidden: string[];
   missing: string[];
+  /** Requirement lines that could not be judged; the score ignores them. */
+  unread: string[];
 }
 
 function fitFor(text: string, base: ProfessionalBase, profile: Profile): Fit {
@@ -62,8 +65,23 @@ function fitFor(text: string, base: ProfessionalBase, profile: Profile): Fit {
   const cv = toPlainText(buildResume(base, profile));
   const hidden = [...matched.values()].filter((terms) => !terms.some((t) => mentions(cv, t))).map(([name]) => name);
 
-  const total = have.length + missing.length;
-  return { score: total ? Math.round((have.length / total) * 100) : null, have: shown, hidden, missing };
+  // The posting's own words, for what neither list above knows about.
+  const requirements = requirementsOf(text);
+  const counted = () => [...matched.values()].flat().concat(missing);
+  for (const term of requirements.flatMap((r) => r.terms)) {
+    if (counted().some((known) => mentions(term, known) || mentions(known, term))) continue;
+    const words = term.split(/\s+/).filter((w) => w.length > 2);
+    if (words.length && words.every((w) => backs(evidence, w))) {
+      matched.set(plain(term), [term]);
+      shown.push(term);
+    } else missing.push(term);
+  }
+  const unread = requirements
+    .filter((r) => !r.terms.length && !counted().some((known) => mentions(r.line, known)))
+    .map((r) => r.line);
+
+  const total = shown.length + missing.length;
+  return { score: total ? Math.round((shown.length / total) * 100) : null, have: shown, hidden, missing, unread };
 }
 
 /* --------------------------------- limits --------------------------------- */

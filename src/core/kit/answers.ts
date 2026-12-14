@@ -115,3 +115,26 @@ export function rememberAnswers(
   }
   return { ...kit, answers };
 }
+
+/* ----------------------------- for one posting ---------------------------- */
+
+/** Words in a posting that mean it will ask a given default question. */
+const ASKS: Record<string, RegExp> = {
+  "salary-ars": /pretensi|salari|sueldo|remuneraci|salary/i,
+  "salary-usd": /pretensi|salari|sueldo|remuneraci|salary/i,
+  mode: /remot|h[ií]brid|hybrid|presencial|on-?site/i,
+  contract: /monotributo|relaci[oó]n de dependencia|contractor|freelance/i,
+  english: /ingl[eé]s|english/i,
+  zone: /zona|ubicaci[oó]n|resid|location/i,
+  start: /incorporaci[oó]n|disponibilidad|inmediat|start date|availability/i,
+  years: /años de experiencia|years of experience/i,
+  why: /por qu[eé]|motivaci|why /i,
+};
+
+/** Answered questions, those the posting mentions first. */
+export function relevantAnswers(kit: ApplicationKit, posting: string, profileId: string) {
+  return kit.answers
+    .map((a) => ({ id: a.id, question: a.question, ...answerFor(a, profileId), asked: Boolean(ASKS[a.id]?.test(posting)) }))
+    .filter((a) => a.short || a.long)
+    .sort((a, b) => Number(b.asked) - Number(a.asked));
+}

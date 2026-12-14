@@ -18,7 +18,11 @@ export async function toPdf(s: ResumeSnapshot, filename: string): Promise<void> 
   const pdfMake = (pdfMakeModule as any).default ?? pdfMakeModule;
   const fonts = (pdfFontsModule as any).default ?? pdfFontsModule;
   pdfMake.vfs = fonts.pdfMake?.vfs ?? fonts.vfs;
+  pdfMake.createPdf(pdfDefinition(s) as any).download(filename);
+}
 
+/** Apart from the download so a test can render it and read it back. */
+export function pdfDefinition(s: ResumeSnapshot) {
   const content: any[] = [];
 
   content.push({ text: s.fullName, style: "name" });
@@ -40,7 +44,7 @@ export async function toPdf(s: ResumeSnapshot, filename: string): Promise<void> 
     }
   }
 
-  const docDefinition = {
+  return {
     info: {
       title: `${s.fullName} — CV`,
       author: s.fullName,
@@ -63,6 +67,4 @@ export async function toPdf(s: ResumeSnapshot, filename: string): Promise<void> 
     },
     content,
   };
-
-  pdfMake.createPdf(docDefinition as any).download(filename);
 }

@@ -138,7 +138,9 @@ export async function generateCompanionDocs(
   return {
     email: { subject: fill(docs.email.subject), body: fill(docs.email.body) },
     coverLetter: fill(docs.coverLetter),
-    linkedinMessage: fill(docs.linkedinMessage),
+    referralMessage: fill(docs.referralMessage),
+    recruiterMessage: fill(docs.recruiterMessage),
+    whyCompany: fill(docs.whyCompany),
   };
 }
 
