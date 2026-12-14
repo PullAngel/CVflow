@@ -147,15 +147,23 @@ export const cvImportResponseSchema: ResponseSchema = obj({
     summary: str(), achievements: strList(), technologies: strList(),
   }),
   projects: listOf({ name: str(), role: str(), description: str(), technologies: strList() }),
-  education: listOf({ institution: str(), degree: str(), field: str(), startDate: date(), endDate: date() }),
+  education: listOf({
+    institution: str(), degree: str(), field: str(), startDate: date(), endDate: date(),
+    // Free text, not an enum: Gemini rejects an empty enum value.
+    status: str("completed, in-progress o incomplete, solo si el CV lo dice. Si no, vacío."),
+  }),
   courses: listOf({ name: str(), provider: str(), year: str() }),
   certifications: listOf({ name: str(), issuer: str(), year: str() }),
   languages: listOf({
     name: str(),
     level: { type: "STRING", enum: ["basic", "intermediate", "advanced", "fluent", "native"] },
+    cefr: str("A1 a C2 solo si el CV lo escribe. Si no, vacío."),
+    certification: str("Certificado de ese idioma, si lo dice."),
   }),
   skills: listOf({
     name: str(),
     category: { type: "STRING", enum: ["technical", "tool", "soft", "methodology"] },
+    group: str("Encabezado bajo el que el CV lista la habilidad. Si no hay, vacío."),
   }),
+  activities: listOf({ name: str(), detail: str(), year: str() }),
 });

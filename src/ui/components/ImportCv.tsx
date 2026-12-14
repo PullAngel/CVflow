@@ -3,7 +3,7 @@ import { useApp } from "../../state/store";
 import { Field, Modal } from "./shared";
 import { docxToText } from "../../core/import/docxText";
 import {
-  buildDraft, extractContact, guessName, mergeImport, redactCvText,
+  buildDraft, extractContact, guessName, looksScrambled, mergeImport, redactCvText,
   type CandidateSection, type ImportDraft,
 } from "../../core/import/cvImport";
 import { extractCv } from "../../core/tailor/pipeline";
@@ -11,7 +11,8 @@ import { id, ProfileSchema } from "../../core/domain/model";
 
 const SECTION_LABEL: Record<CandidateSection, string> = {
   experiences: "Experiencia", projects: "Proyectos", education: "Educación", courses: "Cursos",
-  certifications: "Certificaciones", languages: "Idiomas", skills: "Habilidades",
+  certifications: "Certificaciones", activities: "Práctica y comunidad", languages: "Idiomas",
+  skills: "Habilidades",
 };
 
 /** Paste or upload a CV, check what was understood, add what you tick. */
@@ -103,6 +104,11 @@ export function ImportCv({ onClose, onImported, onOpenSettings }: {
                   <p className="small" style={{ whiteSpace: "pre-wrap" }}>{redactCvText(text, fullName)}</p>
                 </div>
               </details>
+              {looksScrambled(text) && (
+                <div className="warning">
+                  El texto parece mezclado por columnas. Revísalo y ordénalo antes de seguir, o sube el .docx.
+                </div>
+              )}
               <p className="muted small">
                 Se quitan nombre, correo, teléfono y enlaces. Si hay otro dato personal (documento,
                 dirección), bórralo del texto antes de continuar.
@@ -135,18 +141,27 @@ export function ImportCv({ onClose, onImported, onOpenSettings }: {
             Se agrega a lo que ya tengas, sin reemplazarlo.
           </p>
           {draft.candidates.length === 0 && <p>No encontré puestos ni estudios en ese texto.</p>}
-          {draft.candidates.map((c) => (
-            <label key={c.key} className="import-row">
-              <input type="checkbox" checked={ticked.has(c.key)} onChange={() => toggle(c.key)} />
-              <span>
-                <b>{c.title}</b> <span className="muted small">{SECTION_LABEL[c.section]}</span>
-                {c.detail && <span className="import-detail muted small">{c.detail}</span>}
-                {c.unverified.length > 0 && (
-                  <span className="warning">No está en tu CV: {c.unverified.join(", ")}</span>
-                )}
-              </span>
-            </label>
-          ))}
+          {(Object.keys(SECTION_LABEL) as CandidateSection[]).map((section) => {
+            const found = draft.candidates.filter((c) => c.section === section);
+            if (!found.length) return null;
+            return (
+              <section key={section}>
+                <h3>{SECTION_LABEL[section]} ({found.length})</h3>
+                {found.map((c) => (
+                  <label key={c.key} className="import-row">
+                    <input type="checkbox" checked={ticked.has(c.key)} onChange={() => toggle(c.key)} />
+                    <span>
+                      <b>{c.title}</b>
+                      {c.detail && <span className="import-detail muted small">{c.detail}</span>}
+                      {c.unverified.length > 0 && (
+                        <span className="warning">No está en tu CV: {c.unverified.join(", ")}</span>
+                      )}
+                    </span>
+                  </label>
+                ))}
+              </section>
+            );
+          })}
           <div className="row" style={{ marginTop: 12 }}>
             <button className="btn primary" disabled={!ticked.size} onClick={() => void save()}>
               Agregar {ticked.size} a mi experiencia

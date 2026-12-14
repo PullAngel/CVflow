@@ -10,6 +10,10 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es/). Versionado
 - Estudios: recibido, en curso o sin terminar.
 - Sección "Práctica y comunidad". Los perfiles existentes la muestran sin tocarlos.
 - Sinónimos por habilidad, para el encaje futuro. No salen en el CV, no viajan a la IA ni respaldan texto.
+- El importador llena grupos, MCER, certificado, estado y práctica. Lo que el CV no dice se descarta.
+- La revisión previa a importar va agrupada por sección.
+- Aviso cuando el texto pegado parece mezclado por columnas.
+- Reimportar completa los datos nuevos de entradas que ya estaban, sin pisar lo escrito.
 
 ### Cambiado
 - Los enlaces del CV llevan su etiqueta delante.

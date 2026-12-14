@@ -65,6 +65,19 @@ export function redactCvText(text: string, fullName: string): string {
   return out;
 }
 
+/**
+ * Text pasted from a two-column PDF interleaves both columns. It shows as wide
+ * gaps with a sentence on each side, or as a page of one-or-two-word lines.
+ */
+export function looksScrambled(text: string): boolean {
+  const lines = text.split("\n").map((l) => l.trim()).filter(Boolean);
+  if (lines.length < 8) return false;
+  const words = (part: string) => part.match(/\p{L}{3,}/gu)?.length ?? 0;
+  const split = lines.filter((l) => l.split(/\t+| {3,}/).filter((part) => words(part) >= 3).length >= 2);
+  const short = lines.filter((l) => l.split(/\s+/).length <= 2);
+  return split.length / lines.length > 0.2 || short.length / lines.length > 0.6;
+}
+
 /* ------------------------------- AI response ------------------------------ */
 
 const s = z.string().nullish().transform((v) => (v ?? "").trim());
@@ -80,18 +93,20 @@ export const ExtractedCvSchema = z.object({
     summary: s, achievements: list, technologies: list,
   })),
   projects: arr(z.object({ name: s, role: s, description: s, technologies: list })),
-  education: arr(z.object({ institution: s, degree: s, field: s, startDate: s, endDate: s })),
+  education: arr(z.object({ institution: s, degree: s, field: s, startDate: s, endDate: s, status: s })),
   courses: arr(z.object({ name: s, provider: s, year: s })),
   certifications: arr(z.object({ name: s, issuer: s, year: s })),
-  languages: arr(z.object({ name: s, level: s })),
-  skills: arr(z.object({ name: s, category: s })),
+  languages: arr(z.object({ name: s, level: s, cefr: s, certification: s })),
+  skills: arr(z.object({ name: s, category: s, group: s })),
+  activities: arr(z.object({ name: s, detail: s, year: s })),
 });
 export type ExtractedCv = z.infer<typeof ExtractedCvSchema>;
 
 /* ------------------------------- candidates ------------------------------- */
 
 export type CandidateSection =
-  | "experiences" | "projects" | "education" | "courses" | "certifications" | "languages" | "skills";
+  | "experiences" | "projects" | "education" | "courses" | "certifications" | "activities"
+  | "languages" | "skills";
 
 export interface Candidate {
   key: string;
@@ -113,6 +128,14 @@ export interface ImportDraft {
 
 const LEVELS = ["basic", "intermediate", "advanced", "fluent", "native"] as const;
 const CATEGORIES = ["technical", "tool", "soft", "methodology"] as const;
+const CEFR = ["A1", "A2", "B1", "B2", "C1", "C2"] as const;
+
+/** A study state is kept only if the CV uses words that say it. */
+const STATUS = {
+  completed: { label: "recibido", said: /recibid|graduad|egresad|finalizad|complet[oa]\b|graduated|completed/i },
+  "in-progress": { label: "en curso", said: /en curso|cursando|actualidad|presente\b|in progress|present\b|ongoing/i },
+  incomplete: { label: "sin terminar", said: /incomplet|sin terminar|inconclus|trunc|abandon|unfinished/i },
+} as const;
 
 /** A date survives only if its year is really written in the CV. */
 function checkedDate(value: string, ev: Evidence): string {
@@ -153,11 +176,17 @@ export function buildDraft(extracted: ExtractedCv, contact: Contact, sourceText:
       [...unknownName(p.name, ...p.technologies), ...unknownProse(p.description)],
       { ...p, url: "", tags: [] });
   }
+  // A detail the CV does not back is dropped; the entry itself stays.
+  const written = (value: string) => (unknownName(value).length ? "" : value);
+
   for (const e of extracted.education) {
     if (!e.institution && !e.degree) continue;
-    add("education", [e.degree, e.institution].filter(Boolean).join(" — "), e.field,
+    const status = (Object.keys(STATUS) as (keyof typeof STATUS)[])
+      .find((k) => k === e.status && STATUS[k].said.test(sourceText)) ?? "";
+    add("education", [e.degree, e.institution].filter(Boolean).join(" — "),
+      [e.field, status && STATUS[status].label].filter(Boolean).join(" · "),
       unknownName(e.degree, e.institution, e.field),
-      { ...e, startDate: checkedDate(e.startDate, ev), endDate: checkedDate(e.endDate, ev) || null, notes: "" });
+      { ...e, status, startDate: checkedDate(e.startDate, ev), endDate: checkedDate(e.endDate, ev) || null, notes: "" });
   }
   for (const c of extracted.courses) {
     if (!c.name) continue;
@@ -170,15 +199,25 @@ export function buildDraft(extracted: ExtractedCv, contact: Contact, sourceText:
       unknownName(c.name, c.issuer),
       { ...c, year: ev.numbers.has(c.year) ? c.year : "", credentialId: "", url: "", tags: [] });
   }
+  for (const a of extracted.activities) {
+    if (!a.name) continue;
+    const year = ev.numbers.has(a.year) ? a.year : "";
+    add("activities", a.name, [year, a.detail].filter(Boolean).join(" · "),
+      [...unknownName(a.name), ...unknownProse(a.detail)], { ...a, year, url: "" });
+  }
   for (const l of extracted.languages) {
     if (!l.name) continue;
     const level = LEVELS.find((v) => v === l.level) ?? "intermediate";
-    add("languages", l.name, level, unknownName(l.name), { name: l.name, level });
+    const cefr = CEFR.find((v) => v === l.cefr.toUpperCase() && ev.words.has(v.toLowerCase())) ?? "";
+    const certification = written(l.certification);
+    add("languages", l.name, [cefr || level, certification].filter(Boolean).join(" · "),
+      unknownName(l.name), { name: l.name, level, cefr, certification });
   }
   for (const skill of extracted.skills) {
     if (!skill.name) continue;
     const category = CATEGORIES.find((v) => v === skill.category) ?? "technical";
-    add("skills", skill.name, "", unknownName(skill.name), { name: skill.name, category, tags: [] });
+    const group = written(skill.group);
+    add("skills", skill.name, group, unknownName(skill.name), { name: skill.name, category, group, tags: [] });
   }
 
   return {
@@ -196,9 +235,12 @@ const signature = (item: Record<string, unknown>) =>
   [item.role, item.company, item.name, item.degree, item.institution]
     .filter(Boolean).join("|").toLowerCase();
 
+/** Fields an older base could not hold; a re-import may fill them. */
+const FILLABLE = ["group", "cefr", "certification", "status"] as const;
+
 /**
- * Adds, never overwrites: personal fields are filled only when empty and an
- * entry that is already in the base is skipped.
+ * Adds, never overwrites: personal fields are filled only when empty, and an
+ * entry that is already in the base only gets the details it was missing.
  */
 export function mergeImport(
   base: ProfessionalBase, draft: ImportDraft, selected: ReadonlySet<string>,
@@ -216,8 +258,11 @@ export function mergeImport(
   for (const c of draft.candidates) {
     if (!selected.has(c.key)) continue;
     const target = next[c.section] as unknown as Record<string, unknown>[];
-    if (target.some((item) => signature(item) === signature(c.value))) continue;
-    target.push(c.value);
+    const existing = target.find((item) => signature(item) === signature(c.value));
+    if (!existing) target.push(c.value);
+    else for (const field of FILLABLE) {
+      if (c.value[field] && !existing[field]) existing[field] = c.value[field];
+    }
   }
   return ProfessionalBaseSchema.parse(next);
 }

@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { Document, Header, Packer, Paragraph } from "docx";
 import { docxToText } from "../import/docxText";
 import {
-  buildDraft, ExtractedCvSchema, extractContact, guessName, mergeImport, redactCvText,
+  buildDraft, ExtractedCvSchema, extractContact, guessName, looksScrambled, mergeImport, redactCvText,
 } from "../import/cvImport";
 import { ProfessionalBaseSchema } from "../domain/model";
 import { jobAnalysisResponseSchema, cvImportResponseSchema } from "../ai/responseSchemas";
@@ -77,5 +77,89 @@ describe("importación de CV", () => {
     expect(Object.keys(cvImportResponseSchema.properties!).sort())
       .toEqual(Object.keys(ExtractedCvSchema.shape).sort());
     expect(jobAnalysisResponseSchema.type).toBe("OBJECT");
+  });
+});
+
+describe("importación al modelo nuevo", () => {
+  const RICH = `Ana Pérez
+Redes: Wireshark, Nmap
+Idiomas: Inglés B2 (Cambridge First)
+Tecnicatura en Redes, ORT, 2022 - en curso
+CTF Ekoparty 2025, equipo de cuatro.`;
+
+  const rich = ExtractedCvSchema.parse({
+    skills: [{ name: "Wireshark", group: "Redes" }, { name: "Nmap", group: "Pentesting" }],
+    languages: [{ name: "Inglés", level: "advanced", cefr: "B2", certification: "Cambridge First" }],
+    education: [{ institution: "ORT", degree: "Tecnicatura en Redes", startDate: "2022", status: "in-progress" }],
+    activities: [{ name: "CTF Ekoparty", detail: "equipo de cuatro", year: "2025" }],
+  });
+  const contact = extractContact(RICH, "Ana Pérez");
+  const all = (d: ReturnType<typeof buildDraft>) => new Set(d.candidates.map((c) => c.key));
+  const load = (e: typeof rich, text = RICH, base = ProfessionalBaseSchema.parse({})) => {
+    const draft = buildDraft(e, contact, text);
+    return mergeImport(base, draft, all(draft));
+  };
+
+  it("llena grupo, MCER, certificado, estado y práctica", () => {
+    const base = load(rich);
+    expect(base.skills[0]).toMatchObject({ name: "Wireshark", group: "Redes" });
+    expect(base.languages[0]).toMatchObject({ cefr: "B2", certification: "Cambridge First" });
+    expect(base.education[0].status).toBe("in-progress");
+    expect(base.activities[0]).toMatchObject({ name: "CTF Ekoparty", year: "2025", detail: "equipo de cuatro" });
+  });
+
+  it("descarta grupo, nivel, certificado y estado que el CV no dice", () => {
+    const base = load(rich, "Ana Pérez\nWireshark, Nmap. Inglés. Tecnicatura, ORT, 2022. CTF Ekoparty");
+    expect(base.skills.map((s) => s.group)).toEqual(["", ""]);
+    expect(base.languages[0]).toMatchObject({ cefr: "", certification: "" });
+    expect(base.education[0].status).toBe("");
+  });
+
+  it("un grupo inventado no entra aunque la habilidad sí", () => {
+    expect(load(rich).skills[1]).toMatchObject({ name: "Nmap", group: "" });
+  });
+
+  it("completa lo vacío de una entrada que ya estaba, sin pisar lo escrito", () => {
+    const existing = ProfessionalBaseSchema.parse({
+      skills: [{ id: "s", name: "Wireshark", category: "tool" }],
+      languages: [{ id: "l", name: "Inglés", level: "fluent", cefr: "C1" }],
+    });
+    const base = load(rich, RICH, existing);
+    expect(base.skills.find((s) => s.id === "s")).toMatchObject({ group: "Redes", category: "tool" });
+    expect(base.languages).toHaveLength(1);
+    expect(base.languages[0]).toMatchObject({ cefr: "C1", level: "fluent", certification: "Cambridge First" });
+  });
+
+  it("la revisión muestra los datos nuevos antes de guardar", () => {
+    const details = buildDraft(rich, contact, RICH).candidates.map((c) => c.detail).join(" | ");
+    for (const piece of ["Redes", "B2", "Cambridge First", "en curso", "2025"]) expect(details).toContain(piece);
+  });
+
+  it("el esquema pide cada campo que el validador lee, y sin enumerados vacíos", () => {
+    for (const [section, shape] of Object.entries(ExtractedCvSchema.parse({}))) {
+      if (Array.isArray(shape)) expect(cvImportResponseSchema.properties![section].type).toBe("ARRAY");
+    }
+    const props = (section: string) => Object.keys(cvImportResponseSchema.properties![section].items!.properties!);
+    expect(props("skills")).toContain("group");
+    expect(props("languages")).toEqual(expect.arrayContaining(["cefr", "certification"]));
+    expect(props("education")).toContain("status");
+    expect(props("activities")).toEqual(["name", "detail", "year"]);
+    expect(JSON.stringify(cvImportResponseSchema)).not.toContain('""');
+  });
+});
+
+describe("texto mezclado por columnas", () => {
+  it("avisa cuando las líneas traen dos textos separados por un hueco", () => {
+    const mixed = Array(10).fill("Automaticé pruebas para clientes        Manejo avanzado de redes Linux").join("\n");
+    expect(looksScrambled(mixed)).toBe(true);
+  });
+
+  it("avisa cuando casi todo son palabras sueltas", () => {
+    expect(looksScrambled("Ana\nPérez\nAnalista\nQA\nInglés\nSQL\nGit\nLinux\nRedes\nNmap\nJira\n2019")).toBe(true);
+  });
+
+  it("no avisa con un CV normal, ni con fechas alineadas a la derecha", () => {
+    expect(looksScrambled(CV)).toBe(false);
+    expect(looksScrambled(Array(10).fill("QA Analyst en la empresa Acme\t\tEne 2019 - Dic 2023").join("\n"))).toBe(false);
   });
 });
