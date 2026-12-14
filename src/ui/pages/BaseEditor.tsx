@@ -2,6 +2,7 @@ import { useState, type ReactNode } from "react";
 import { useApp } from "../../state/store";
 import { Field, ListField, Modal, splitList } from "../components/shared";
 import { ImportCv } from "../components/ImportCv";
+import { AnswerBankEditor } from "../components/AnswerBank";
 import { EntityForm } from "../components/EntityForm";
 import {
   activityFields, certificationFields, courseFields, educationFields,
@@ -169,6 +170,7 @@ export function BasePage({ startImport, onImportClosed, onOpenSettings }: {
         onDelete={(itemId) => save({ languages: base.languages.filter((x) => x.id !== itemId) })}
       />
       <OtherSection key={`other-${imports}`} />
+      <AnswerBankEditor />
 
       {pending && (
         <LivingProfileDialog

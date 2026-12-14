@@ -12,7 +12,7 @@
 import Dexie, { type Table } from "dexie";
 import {
   type ProfessionalBase, type Profile, type Version, type Settings, type TailorSession,
-  ProfessionalBaseSchema, SettingsSchema, TailorSessionSchema,
+  type ApplicationKit, ApplicationKitSchema, ProfessionalBaseSchema, SettingsSchema, TailorSessionSchema,
 } from "../domain/model";
 
 /** Encryption seam. Today: identity. Tomorrow: AES-GCM with a user passphrase. */
@@ -41,6 +41,7 @@ export const db = new CVFlowDB();
 const BASE_KEY = "professionalBase";
 const SETTINGS_KEY = "settings";
 const SESSION_KEY = "activeSession";
+const KIT_KEY = "applicationKit";
 
 /* ------------------------------ Professional Base ------------------------- */
 
@@ -52,6 +53,19 @@ export async function loadBase(): Promise<ProfessionalBase> {
 
 export async function saveBase(base: ProfessionalBase): Promise<void> {
   await db.kv.put({ key: BASE_KEY, value: serialize({ ...base, updatedAt: Date.now() }) });
+}
+
+/* -------------------------------- Answer bank ----------------------------- */
+
+/** Empty when nothing was saved; the store then offers the default questions. */
+export async function loadKit(): Promise<ApplicationKit> {
+  const row = await db.kv.get(KIT_KEY);
+  const parsed = ApplicationKitSchema.safeParse(deserialize(row?.value ?? {}));
+  return parsed.success ? parsed.data : ApplicationKitSchema.parse({});
+}
+
+export async function saveKit(kit: ApplicationKit): Promise<void> {
+  await db.kv.put({ key: KIT_KEY, value: serialize(kit) });
 }
 
 /* ---------------------------------- Profiles ------------------------------ */

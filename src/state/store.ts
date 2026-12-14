@@ -14,7 +14,7 @@ import {
   id, JobPostingSchema, ProfessionalBaseSchema, SettingsSchema,
   type ChangeProposal, type CompanionDocs, type JobPosting,
   type Profile, type ProfessionalBase, type ResumeSnapshot, type Settings,
-  type TailorSession, type TailorStep, type Version,
+  type TailorSession, type TailorStep, type Version, type ApplicationKit,
 } from "../core/domain/model";
 import { AIProviderError } from "../core/ai/AIProvider";
 import * as store from "../core/storage/db";
@@ -23,6 +23,7 @@ import { applyProposals, withAutoAcceptance } from "../core/tailor/proposals";
 import { supportedKeywords } from "../core/tailor/evidence";
 import { analyzeJob, generateCompanionDocs, proposeChanges } from "../core/tailor/pipeline";
 import { buildDemoBase, buildDemoProfiles } from "../core/demo/demoData";
+import { defaultKit } from "../core/kit/answers";
 
 export type { TailorStep };
 
@@ -61,6 +62,7 @@ interface AppState {
   profiles: Profile[];
   versions: Version[];
   settings: Settings;
+  kit: ApplicationKit;
   selectedProfileId: string;
   session: SessionState;
   /** True when a restored session was picked up on startup. */
@@ -72,6 +74,7 @@ interface AppState {
   removeProfile(profileId: string): Promise<void>;
   selectProfile(profileId: string): Promise<void>;
   setSettings(s: Settings): Promise<void>;
+  setKit(kit: ApplicationKit): Promise<void>;
 
   loadDemo(): Promise<void>;
   removeDemo(): Promise<void>;
@@ -142,14 +145,15 @@ export const useApp = create<AppState>()(immer((set, get) => {
     profiles: [],
     versions: [],
     settings: SettingsSchema.parse({}),
+    kit: defaultKit(),
     selectedProfileId: "",
     session: emptySession(),
     sessionRestored: false,
 
     async init() {
-      const [base, profiles, versions, settings, saved] = await Promise.all([
+      const [base, profiles, versions, settings, saved, kit] = await Promise.all([
         store.loadBase(), store.listProfiles(), store.listVersions(),
-        store.loadSettings(), store.loadSession(),
+        store.loadSettings(), store.loadSession(), store.loadKit(),
       ]);
       // Preselect the profile the user last tailored with; fall back to the
       // first one so a fresh install still lands somewhere sensible.
@@ -164,6 +168,7 @@ export const useApp = create<AppState>()(immer((set, get) => {
         s.profiles = profiles;
         s.versions = versions;
         s.settings = settings;
+        if (kit.answers.length) s.kit = kit;
         s.selectedProfileId = restorable && saved!.profileId ? saved!.profileId : remembered;
         s.session = restorable ? { ...saved!, busy: false, error: "" } : emptySession();
         s.sessionRestored = Boolean(restorable) && isSessionWorthKeeping(s.session);
@@ -209,6 +214,11 @@ export const useApp = create<AppState>()(immer((set, get) => {
       set((s) => { s.settings = next; });
     },
 
+    async setKit(kit) {
+      set((s) => { s.kit = kit; });
+      await store.saveKit(kit);
+    },
+
     async loadDemo() {
       await store.saveBase(buildDemoBase());
       for (const p of buildDemoProfiles()) await store.saveProfile(p);
@@ -233,6 +243,7 @@ export const useApp = create<AppState>()(immer((set, get) => {
         s.profiles = [];
         s.versions = [];
         s.settings = settings;
+        s.kit = defaultKit();
         s.selectedProfileId = "";
         s.session = emptySession();
         s.sessionRestored = false;
@@ -475,6 +486,7 @@ export const useApp = create<AppState>()(immer((set, get) => {
         s.profiles = [];
         s.versions = [];
         s.settings = settings;
+        s.kit = defaultKit();
         s.selectedProfileId = "";
         s.session = emptySession();
         s.sessionRestored = false;

@@ -4,14 +4,15 @@
  * API keys are deliberately excluded from backups.
  */
 import { BackupSchema, SCHEMA_VERSION, type Backup } from "../domain/model";
-import { db, loadBase, loadSettings, saveBase, saveSettings } from "./db";
+import { db, loadBase, loadKit, loadSettings, saveBase, saveKit, saveSettings } from "./db";
 
 export async function createBackup(): Promise<Backup> {
-  const [base, profiles, versions, settings] = await Promise.all([
+  const [base, profiles, versions, settings, kit] = await Promise.all([
     loadBase(),
     db.profiles.toArray(),
     db.versions.toArray(),
     loadSettings(),
+    loadKit(),
   ]);
   const { apiKeys: _omitted, ...safeSettings } = settings;
   return {
@@ -21,6 +22,7 @@ export async function createBackup(): Promise<Backup> {
     base,
     profiles,
     versions,
+    kit,
     settings: safeSettings,
   };
 }
@@ -55,6 +57,8 @@ export async function importBackup(json: string): Promise<{ ok: true } | { ok: f
     await saveBase(backup.base);
     await db.profiles.bulkPut(backup.profiles);
     await db.versions.bulkPut(backup.versions);
+    // An older backup has no answer bank: keep the one on this device.
+    if (backup.kit) await saveKit(backup.kit);
   });
   const current = await loadSettings();
   await saveSettings({ ...current, ...backup.settings, apiKeys: current.apiKeys });

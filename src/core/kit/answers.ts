@@ -1,0 +1,117 @@
+/**
+ * The answer bank: screening questions a person answers once and copies many
+ * times. It lives outside the Professional Base on purpose: it holds salary
+ * expectations and the like, so it is never part of what the AI receives and
+ * never counts as evidence. The one exception is deliberate and visible:
+ * answers saved from the AI's own questions are prefilled when it asks again.
+ */
+import { id, type Answer, type ApplicationKit, type ProfessionalBase } from "../domain/model";
+
+const QUESTIONS: [string, string][] = [
+  ["salary-ars", "Pretensión salarial bruta mensual en ARS"],
+  ["salary-usd", "Pretensión salarial en USD"],
+  ["mode", "Modalidad que buscas (remoto, híbrido, presencial)"],
+  ["contract", "¿Relación de dependencia o monotributo?"],
+  ["english", "Nivel de inglés"],
+  ["zone", "Zona donde vives"],
+  ["start", "¿Cuándo puedes empezar?"],
+  ["years", "Años de experiencia"],
+  ["why", "¿Por qué te interesa el puesto?"],
+];
+
+export const defaultKit = (): ApplicationKit => ({
+  answers: QUESTIONS.map(([key, question]) => ({ id: key, question, short: "", long: "", byProfile: {}, asked: false })),
+});
+
+/** What to paste for a profile: its variant, or the general answer. */
+export function answerFor(a: Answer, profileId: string): { short: string; long: string } {
+  const own = a.byProfile[profileId];
+  return { short: own?.short || a.short, long: own?.long || a.long };
+}
+
+/** `profileId` "" edits the general answer. */
+export function editAnswer(a: Answer, profileId: string, patch: { short?: string; long?: string }): Answer {
+  if (!profileId) return { ...a, ...patch };
+  const next = { short: a.byProfile[profileId]?.short ?? "", long: a.byProfile[profileId]?.long ?? "", ...patch };
+  const byProfile = { ...a.byProfile, [profileId]: next };
+  if (!next.short && !next.long) delete byProfile[profileId];
+  return { ...a, byProfile };
+}
+
+/** Months worked, counting overlapping jobs once. */
+function monthsWorked(base: ProfessionalBase, today: Date): number {
+  const month = (value: string) => {
+    const m = /^(\d{4})(?:-(\d{1,2}))?/.exec(value.trim());
+    return m ? Number(m[1]) * 12 + Number(m[2] ?? 1) - 1 : null;
+  };
+  const now = today.getFullYear() * 12 + today.getMonth();
+  const periods = base.experiences
+    .map((e) => [month(e.startDate), e.endDate ? month(e.endDate) : now])
+    .filter((p): p is [number, number] => p[0] !== null && p[1] !== null)
+    .sort((a, b) => a[0] - b[0]);
+  let total = 0;
+  let covered = 0;
+  for (const [from, to] of periods) {
+    total += Math.max(0, to - Math.max(from, covered));
+    covered = Math.max(covered, to);
+  }
+  return total;
+}
+
+/** What the base already says, offered for the person to confirm. */
+export function suggestedAnswers(base: ProfessionalBase, today = new Date()): Record<string, string> {
+  const english = base.languages.find((l) => /ingl|english/i.test(l.name));
+  const years = Math.floor(monthsWorked(base, today) / 12);
+  const { amount, currency } = base.salary;
+  const out: Record<string, string> = {
+    zone: base.personal.location,
+    start: base.availability,
+    english: english?.cefr ?? "",
+    years: years ? `${years} ${years === 1 ? "año" : "años"}` : "",
+  };
+  if (amount && /^(ars|usd)$/i.test(currency)) out[`salary-${currency.toLowerCase()}`] = `${amount} ${currency.toUpperCase()}`;
+  return Object.fromEntries(Object.entries(out).filter(([, v]) => v));
+}
+
+/* ------------------------ answers to the AI's questions ------------------- */
+
+/** The same question is worded with slightly different punctuation each time. */
+const same = (text: string) =>
+  text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+
+const findAsked = (kit: ApplicationKit, question: string) =>
+  kit.answers.findIndex((a) => a.asked && same(a.question) === same(question));
+
+/**
+ * What to prefill when the AI asks again. Only answers that were saved from
+ * its own questions: what was typed into the bank by hand (salary among it)
+ * must never find its way back to the AI.
+ */
+export function recallAnswers(kit: ApplicationKit, questions: string[], profileId: string): string[] {
+  return questions.map((question) => {
+    const found = kit.answers[findAsked(kit, question)];
+    if (!found) return "";
+    const { short, long } = answerFor(found, profileId);
+    return short || long;
+  });
+}
+
+export function rememberAnswers(
+  kit: ApplicationKit, pairs: { question: string; answer: string }[], profileId: string,
+): ApplicationKit {
+  const answers = [...kit.answers];
+  for (const { question, answer } of pairs) {
+    const text = answer.trim();
+    if (!text) continue;
+    // A sentence or two is what form fields take; anything longer is "long".
+    const patch = text.length <= 150 ? { short: text, long: "" } : { short: "", long: text };
+    const i = findAsked({ answers }, question);
+    if (i < 0) {
+      answers.push({ id: id(), question: question.trim(), byProfile: {}, asked: true, ...patch });
+    } else {
+      const variant = Boolean(answers[i].byProfile[profileId]);
+      answers[i] = editAnswer(answers[i], variant ? profileId : "", patch);
+    }
+  }
+  return { answers };
+}

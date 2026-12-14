@@ -387,6 +387,22 @@ export const SettingsSchema = z.object({
   reviewAllProposals: z.boolean().default(false),
 });
 
+/* ------------------------------- Answer bank ------------------------------ */
+
+export const AnswerSchema = z.object({
+  id: z.string(),
+  question: z.string(),
+  short: z.string().default(""),
+  long: z.string().default(""),
+  /** Saved from one of the AI's questions, so it may be offered back to it. */
+  asked: z.boolean().default(false),
+  /** Profile id → what differs for that profile. */
+  byProfile: z.record(z.string(), z.object({ short: z.string().default(""), long: z.string().default("") })).default({}),
+});
+export const ApplicationKitSchema = z.object({ answers: z.array(AnswerSchema).default([]) });
+export type Answer = z.infer<typeof AnswerSchema>;
+export type ApplicationKit = z.infer<typeof ApplicationKitSchema>;
+
 /* --------------------------------- Backup --------------------------------- */
 
 export const BackupSchema = z.object({
@@ -396,6 +412,8 @@ export const BackupSchema = z.object({
   base: ProfessionalBaseSchema,
   profiles: z.array(ProfileSchema),
   versions: z.array(VersionSchema),
+  /** Absent in backups made before the answer bank existed. */
+  kit: ApplicationKitSchema.optional(),
   settings: SettingsSchema.omit({ apiKeys: true }).partial().default({}),
 });
 

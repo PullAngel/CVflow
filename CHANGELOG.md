@@ -13,6 +13,8 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es/). Versionado
 - El importador llena grupos, MCER, certificado, estado y práctica. Lo que el CV no dice se descarta.
 - La revisión previa a importar va agrupada por sección.
 - Aviso cuando el texto pegado parece mezclado por columnas.
+- Banco de respuestas para los formularios: corta y larga, variante por Perfil y botón de copiar. Va en el respaldo y no se envía a la IA.
+- Las respuestas a las preguntas de la IA se pueden guardar en el banco; aparecen escritas cuando las repite.
 - Reimportar completa los datos nuevos de entradas que ya estaban, sin pisar lo escrito.
 
 ### Cambiado

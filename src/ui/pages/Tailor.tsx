@@ -5,6 +5,7 @@ import { ExportStep } from "./TailorExport";
 import type { ResumeSnapshot } from "../../core/domain/model";
 import { compatibility, hasCompatibility } from "../../core/tailor/compatibility";
 import { estimateLength } from "../../core/export/estimate";
+import { recallAnswers, rememberAnswers } from "../../core/kit/answers";
 
 const STEP_COUNT = 4; // oferta → propuestas → edición → exportación
 
@@ -202,13 +203,26 @@ function QuestionsStep() {
   const busy = useApp((s) => s.session.busy);
   const answerQuestions = useApp((s) => s.answerQuestions);
   const cancelAnalysis = useApp((s) => s.cancelAnalysis);
+  const kit = useApp((s) => s.kit);
+  const setKit = useApp((s) => s.setKit);
+  const profileId = useApp((s) => s.selectedProfileId);
   const questions = analysis?.questions ?? [];
-  const [answers, setAnswers] = useState<string[]>(() => questions.map(() => ""));
+  const [saved] = useState(() => recallAnswers(kit, questions, profileId));
+  const [answers, setAnswers] = useState<string[]>(() => saved);
+  const [keep, setKeep] = useState<boolean[]>(() => questions.map(() => false));
 
   if (questions.length === 0) return null;
   const compiled = questions
     .map((q, i) => `P: ${q}\nR: ${answers[i] || "(sin respuesta)"}`)
     .join("\n");
+
+  const proceed = () => {
+    const pairs = questions
+      .map((question, i) => ({ question, answer: answers[i] ?? "" }))
+      .filter((_, i) => keep[i]);
+    if (pairs.length) void setKit(rememberAnswers(kit, pairs, profileId));
+    void answerQuestions(compiled);
+  };
 
   return (
     <div className="stack">
@@ -216,15 +230,26 @@ function QuestionsStep() {
         <h2>Antes de continuar, falta información</h2>
         <p className="muted small">La IA no inventa nada: si la oferta pide algo que no está claro en tu experiencia, lo pregunta primero. Puedes dejar respuestas vacías.</p>
         {questions.map((q, i) => (
-          <Field key={i} label={q} value={answers[i] ?? ""}
-            onChange={(v) => setAnswers(answers.map((a, j) => (j === i ? v : a)))} />
+          <div key={i}>
+            <Field label={q} value={answers[i] ?? ""}
+              onChange={(v) => setAnswers(answers.map((a, j) => (j === i ? v : a)))} />
+            {saved[i] && answers[i] === saved[i]
+              ? <p className="muted small">Traída de tu banco de respuestas. Revísala antes de continuar.</p>
+              : answers[i]?.trim() && (
+                <label className="row small" style={{ cursor: "pointer" }}>
+                  <input type="checkbox" style={{ width: "auto" }} checked={keep[i] ?? false}
+                    onChange={(e) => setKeep(keep.map((k, j) => (j === i ? e.target.checked : k)))} />
+                  {saved[i] ? "Actualizar en el banco" : "Guardar en el banco"}
+                </label>
+              )}
+          </div>
         ))}
         {busy
           ? <div style={{ textAlign: "center" }}>
               <div className="spinner" />
               <button className="btn ghost" onClick={cancelAnalysis}>Cancelar</button>
             </div>
-          : <button className="btn primary block" onClick={() => void answerQuestions(compiled)}>Continuar</button>}
+          : <button className="btn primary block" onClick={proceed}>Continuar</button>}
       </div>
       <AnalysisSummary />
     </div>

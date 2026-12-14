@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useApp } from "../../state/store";
 import { Field } from "../components/shared";
+import { AnswerBankCopy } from "../components/AnswerBank";
 import {
   defaultFileBase, downloadMarkdown, downloadPlainText, sanitizeFileBase, toDocx, toPdf,
 } from "../../core/export";
@@ -92,6 +93,8 @@ export function ExportStep({ onBack }: { onBack: () => void }) {
       </div>
 
       <CompanionDocsSection />
+
+      <AnswerBankCopy profileId={profile.id} />
     </div>
   );
 }
