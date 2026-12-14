@@ -38,11 +38,12 @@ export function redactBase(base: ProfessionalBase) {
     projects: base.projects.map((p) => ({
       id: p.id, name: p.name, role: p.role, description: p.description, technologies: p.technologies,
     })),
-    education: base.education.map((e) => ({ id: e.id, degree: e.degree, field: e.field, institution: e.institution })),
+    education: base.education.map((e) => ({ id: e.id, degree: e.degree, field: e.field, institution: e.institution, status: e.status })),
     courses: base.courses.map((c) => ({ id: c.id, name: c.name, provider: c.provider, year: c.year })),
     certifications: base.certifications.map((c) => ({ id: c.id, name: c.name, issuer: c.issuer, year: c.year })),
-    languages: base.languages.map((l) => ({ name: l.name, level: l.level })),
-    skills: base.skills.map((s) => ({ id: s.id, name: s.name, category: s.category, level: s.level, years: s.years })),
+    languages: base.languages.map((l) => ({ name: l.name, level: l.level, cefr: l.cefr, certification: l.certification })),
+    activities: base.activities.map((a) => ({ id: a.id, name: a.name, detail: a.detail, year: a.year })),
+    skills: base.skills.map((s) => ({ id: s.id, name: s.name, group: s.group, category: s.category, level: s.level, years: s.years })),
     interests: base.interests,
     // EXCLUDED on purpose: fullName, email, phone, location, links,
     // availability, salary, notes (private), job personalNotes.
@@ -145,7 +146,7 @@ ${userAnswers ? `\n=== RESPUESTAS DEL USUARIO A TUS PREGUNTAS ===\n${userAnswers
 \nDevuelve JSON: un array de propuestas con este esquema exacto por elemento:
 {
  "kind": "rewrite-summary" | "rewrite-item" | "reorder-skills" | "reorder-sections" | "include-item" | "exclude-item" | "trim-item",
- "section": "summary"|"experience"|"projects"|"skills"|"education"|"certifications"|"courses"|"languages"|"interests",
+ "section": "summary"|"experience"|"projects"|"skills"|"education"|"certifications"|"courses"|"activities"|"languages"|"interests",
  "itemId": string,            // id del ítem del snapshot afectado; "" si no aplica
  "description": string,       // línea de changelog en ${langName(r.language)}, ej: "Moví SQL al inicio de habilidades"
  "reason": string,            // por qué ayuda frente a esta oferta

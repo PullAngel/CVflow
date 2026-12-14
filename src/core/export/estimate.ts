@@ -16,6 +16,7 @@
  * scattered as magic numbers.
  */
 import type { ResumeSnapshot } from "../domain/model";
+import { inlineLines } from "./format";
 
 /*
  * Derived from the exporter's actual geometry rather than guessed:
@@ -61,9 +62,7 @@ export function estimateLength(snapshot: ResumeSnapshot, maxPages: number): Leng
   for (const section of snapshot.sections) {
     lines += SECTION_LINES;
 
-    if (section.inline.length > 0) {
-      lines += wrapped(section.inline.join(" · "));
-    }
+    for (const line of inlineLines(section, " · ")) lines += wrapped(line);
     for (const item of section.items) {
       // A summary item is a bare paragraph with no title/subtitle line.
       if (item.title || item.subtitle) lines += ITEM_LINES;

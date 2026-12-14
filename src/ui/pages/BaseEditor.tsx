@@ -4,11 +4,11 @@ import { Field, ListField, Modal, splitList } from "../components/shared";
 import { ImportCv } from "../components/ImportCv";
 import { EntityForm } from "../components/EntityForm";
 import {
-  certificationFields, courseFields, educationFields,
+  activityFields, certificationFields, courseFields, educationFields,
   languageFields, projectFields, skillFields,
 } from "./baseFields";
 import {
-  id, type Certification, type Course, type Education, type Experience,
+  id, type Activity, type Certification, type Course, type Education, type Experience,
   type Language, type ProfessionalBase, type Project, type Skill,
 } from "../../core/domain/model";
 
@@ -66,12 +66,12 @@ export function BasePage({ startImport, onImportClosed, onOpenSettings }: {
       <SimpleListSection<Skill>
         title={`Habilidades (${base.skills.length})`}
         items={base.skills}
-        render={(s) => <><b>{s.name}</b> <span className="muted small">{s.category}{s.level ? ` · ${s.level}` : ""}{s.years ? ` · ${s.years} años` : ""}</span></>}
+        render={(s) => <><b>{s.name}</b> <span className="muted small">{s.group ? `${s.group} · ` : ""}{s.category}{s.level ? ` · ${s.level}` : ""}{s.years ? ` · ${s.years} años` : ""}</span></>}
                 form={(close, initial) => (
           <EntityForm<Skill>
             fields={skillFields}
             initial={initial}
-            defaults={{ category: "technical", tags: [] }}
+            defaults={{ category: "technical", tags: [], group: "", aliases: [] }}
             onCancel={close}
             onSave={(s) => { save({ skills: upsert(base.skills, s) }); if (!initial) added([s.id], s.name); close(); }}
           />
@@ -101,7 +101,7 @@ export function BasePage({ startImport, onImportClosed, onOpenSettings }: {
           <EntityForm<Education>
             fields={educationFields}
             initial={initial}
-            defaults={{ field: "", notes: "", endDate: null }}
+            defaults={{ field: "", notes: "", endDate: null, status: "" }}
             onCancel={close}
             onSave={(e) => { save({ education: upsert(base.education, e) }); if (!initial) added([e.id], e.degree); close(); }}
           />
@@ -138,15 +138,30 @@ export function BasePage({ startImport, onImportClosed, onOpenSettings }: {
         )}
         onDelete={(itemId) => save({ certifications: base.certifications.filter((x) => x.id !== itemId) })}
       />
+      <SimpleListSection<Activity>
+        title={`Práctica y comunidad (${base.activities.length})`}
+        items={base.activities}
+        render={(a) => <><b>{a.name}</b> <span className="muted small">{a.year}</span><div className="small">{a.detail}</div></>}
+        form={(close, initial) => (
+          <EntityForm<Activity>
+            fields={activityFields}
+            initial={initial}
+            defaults={{ detail: "", year: "", url: "" }}
+            onCancel={close}
+            onSave={(a) => { save({ activities: upsert(base.activities, a) }); if (!initial) added([a.id], a.name); close(); }}
+          />
+        )}
+        onDelete={(itemId) => save({ activities: base.activities.filter((x) => x.id !== itemId) })}
+      />
       <SimpleListSection<Language>
         title={`Idiomas (${base.languages.length})`}
         items={base.languages}
-        render={(l) => <><b>{l.name}</b> <span className="muted small">{l.level}</span></>}
+        render={(l) => <><b>{l.name}</b> <span className="muted small">{l.cefr || l.level}</span></>}
                 form={(close, initial) => (
           <EntityForm<Language>
             fields={languageFields}
             initial={initial}
-            defaults={{ level: "intermediate" }}
+            defaults={{ level: "intermediate", cefr: "", certification: "" }}
             onCancel={close}
             onSave={(item) => { save({ languages: upsert(base.languages, item) }); close(); }}
           />

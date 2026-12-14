@@ -1,3 +1,4 @@
+import { contactText, inlineLines } from "../../core/export/format";
 import { useState, type ReactNode } from "react";
 import type { ChangeProposal, ResumeSnapshot } from "../../core/domain/model";
 import { diffWords } from "../../core/tailor/diff";
@@ -60,15 +61,11 @@ export function PaperPreview({ s }: { s: ResumeSnapshot }) {
     <div className="paper">
       <h1>{s.fullName || "—"}</h1>
       {s.headline && <div className="p-head">{s.headline}</div>}
-      {(s.contactLine || s.links.length > 0) && (
-        <div className="p-head">
-          {[s.contactLine, ...s.links.map((l) => l.url)].filter(Boolean).join("  ·  ")}
-        </div>
-      )}
+      {contactText(s) && <div className="p-head">{contactText(s)}</div>}
       {s.sections.map((sec) => (
         <section key={sec.sectionId}>
           <h2>{sec.title}</h2>
-          {sec.inline.length > 0 && <div>{sec.inline.join(" · ")}</div>}
+          {inlineLines(sec, " · ").map((line) => <div key={line}>{line}</div>)}
           {sec.items.map((item) => (
             <div key={item.id}>
               {item.title && <h3>{item.title}</h3>}

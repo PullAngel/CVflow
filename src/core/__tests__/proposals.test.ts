@@ -54,7 +54,7 @@ describe("validateProposals (firewall anti-invención)", () => {
       ...base,
       skills: [
         ...base.skills,
-        { id: "blank", name: "   ", category: "technical" as const, tags: [] },
+        { id: "blank", name: "   ", category: "technical" as const, tags: [], group: "", aliases: [] },
       ],
     };
     const { proposals, discarded } = validateProposals(

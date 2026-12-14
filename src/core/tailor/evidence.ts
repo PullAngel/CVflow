@@ -18,7 +18,11 @@ export interface Evidence {
 }
 
 /** Never evidence: private data the AI does not receive, and internal ids. */
-const IGNORED_KEYS = new Set(["id", "phone", "salary", "notes", "tags", "schemaVersion", "updatedAt"]);
+const IGNORED_KEYS = new Set([
+  "id", "phone", "salary", "notes", "tags", "schemaVersion", "updatedAt",
+  // Synonyms help match a posting; they are not a claim the person made.
+  "aliases", "status",
+]);
 
 /** Technologies that must be in the base even when written in lowercase. */
 const TECH = new Set(`

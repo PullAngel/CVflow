@@ -1,5 +1,6 @@
 /** Markdown & plain-text exporters — pure functions over ResumeSnapshot. */
 import type { ResumeSnapshot } from "../domain/model";
+import { inlineLines } from "./format";
 
 export function toMarkdown(s: ResumeSnapshot): string {
   const lines: string[] = [];
@@ -9,7 +10,8 @@ export function toMarkdown(s: ResumeSnapshot): string {
   if (s.links.length) lines.push(s.links.map((l) => `[${l.label}](${l.url})`).join(" · "));
   for (const sec of s.sections) {
     lines.push("", `## ${sec.title}`);
-    if (sec.inline.length) lines.push(sec.inline.join(" · "));
+    // Two trailing spaces: a Markdown line break.
+    if (sec.inline.length) lines.push(inlineLines(sec, " · ").join("  \n"));
     for (const item of sec.items) {
       if (item.title) lines.push("", `### ${item.title}`);
       if (item.subtitle) lines.push(`*${item.subtitle}*`);
@@ -29,7 +31,7 @@ export function toPlainText(s: ResumeSnapshot): string {
   if (s.links.length) lines.push(s.links.map((l) => `${l.label}: ${l.url}`).join(" | "));
   for (const sec of s.sections) {
     lines.push("", sec.title.toUpperCase(), "-".repeat(sec.title.length));
-    if (sec.inline.length) lines.push(sec.inline.join(", "));
+    lines.push(...inlineLines(sec, ", "));
     for (const item of sec.items) {
       if (item.title) lines.push("", item.title);
       if (item.subtitle) lines.push(item.subtitle);

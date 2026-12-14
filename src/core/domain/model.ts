@@ -75,6 +75,8 @@ export const EducationSchema = z.object({
   startDate: z.string().default(""),
   endDate: z.string().nullable().default(null),
   notes: z.string().default(""),
+  /** "" = not stated; the period then speaks for itself. */
+  status: z.enum(["", "completed", "in-progress", "incomplete"]).default(""),
 });
 
 export const CourseSchema = z.object({
@@ -100,6 +102,9 @@ export const LanguageSchema = z.object({
   id: z.string(),
   name: z.string(),
   level: z.enum(["basic", "intermediate", "advanced", "fluent", "native"]),
+  /** European framework level, when the person knows it. Wins over `level`. */
+  cefr: z.enum(["", "A1", "A2", "B1", "B2", "C1", "C2"]).default(""),
+  certification: z.string().default(""),
 });
 
 export const SkillSchema = z.object({
@@ -109,6 +114,19 @@ export const SkillSchema = z.object({
   level: z.enum(["beginner", "intermediate", "advanced", "expert"]).optional(),
   years: z.number().optional(),
   tags: z.array(z.string()).default([]),
+  /** The person's own heading: "Redes", "Testing"… Empty = ungrouped. */
+  group: z.string().default(""),
+  /** Other ways a posting may name it. For matching only, never as evidence. */
+  aliases: z.array(z.string()).default([]),
+});
+
+/** Practice and community: CTFs, wargames, conferences, volunteering. */
+export const ActivitySchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  detail: z.string().default(""),
+  year: z.string().default(""),
+  url: z.string().default(""),
 });
 
 export const SalaryExpectationSchema = z.object({
@@ -132,6 +150,7 @@ export const ProfessionalBaseSchema = z.object({
   certifications: z.array(CertificationSchema).default([]),
   languages: z.array(LanguageSchema).default([]),
   skills: z.array(SkillSchema).default([]),
+  activities: z.array(ActivitySchema).default([]),
   interests: z.array(z.string()).default([]),
   availability: z.string().default(""),
   salary: SalaryExpectationSchema.default({}),
@@ -143,7 +162,7 @@ export const ProfessionalBaseSchema = z.object({
 
 export const SectionIdSchema = z.enum([
   "summary", "experience", "projects", "skills", "education",
-  "certifications", "courses", "languages", "interests",
+  "certifications", "courses", "activities", "languages", "interests",
 ]);
 
 /** Per-item customisation inside one profile, keyed by base item id. */
@@ -159,7 +178,7 @@ export const ProfileRulesSchema = z.object({
   maxPages: z.number().min(1).max(3).default(1),
   sectionOrder: z.array(SectionIdSchema).default([
     "summary", "skills", "experience", "projects", "education",
-    "certifications", "courses", "languages",
+    "certifications", "courses", "activities", "languages",
   ]),
   hiddenSections: z.array(SectionIdSchema).default(["interests"]),
   /** Skill names in priority order; unlisted skills follow, alphabetically. */
@@ -270,6 +289,8 @@ export const SnapshotSectionSchema = z.object({
   items: z.array(SnapshotItemSchema).default([]),
   /** For skills / languages / interests: a flat ordered list. */
   inline: z.array(z.string()).default([]),
+  /** Skill name (lowercase) → group heading. Absent when nothing is grouped. */
+  groups: z.record(z.string(), z.string()).optional(),
 });
 
 /** The fully-resolved résumé: what gets edited, exported and versioned. */
@@ -390,6 +411,7 @@ export type Course = z.infer<typeof CourseSchema>;
 export type Certification = z.infer<typeof CertificationSchema>;
 export type Language = z.infer<typeof LanguageSchema>;
 export type Skill = z.infer<typeof SkillSchema>;
+export type Activity = z.infer<typeof ActivitySchema>;
 export type ProfessionalBase = z.infer<typeof ProfessionalBaseSchema>;
 export type SectionId = z.infer<typeof SectionIdSchema>;
 export type ItemOverride = z.infer<typeof ItemOverrideSchema>;

@@ -7,20 +7,21 @@
  */
 import type {
   ItemOverride, Profile, ProfessionalBase, ResumeSnapshot,
-  SectionId, SnapshotItem, SnapshotSection,
+  SectionId, SnapshotItem, SnapshotSection, Education, Skill,
 } from "../domain/model";
-import { formatPeriod } from "./dates";
+import { SectionIdSchema } from "../domain/model";
+import { formatMonthYear, formatPeriod } from "./dates";
 
 const TITLES: Record<"es" | "en", Record<SectionId, string>> = {
   es: {
     summary: "Perfil profesional", experience: "Experiencia laboral", projects: "Proyectos",
     skills: "Habilidades", education: "Educación", certifications: "Certificaciones",
-    courses: "Cursos", languages: "Idiomas", interests: "Intereses",
+    courses: "Cursos", activities: "Práctica y comunidad", languages: "Idiomas", interests: "Intereses",
   },
   en: {
     summary: "Professional summary", experience: "Work experience", projects: "Projects",
     skills: "Skills", education: "Education", certifications: "Certifications",
-    courses: "Courses", languages: "Languages", interests: "Interests",
+    courses: "Courses", activities: "Practice and community", languages: "Languages", interests: "Interests",
   },
 };
 
@@ -28,6 +29,54 @@ const LEVEL_LABEL: Record<"es" | "en", Record<string, string>> = {
   es: { basic: "básico", intermediate: "intermedio", advanced: "avanzado", fluent: "fluido", native: "nativo" },
   en: { basic: "basic", intermediate: "intermediate", advanced: "advanced", fluent: "fluent", native: "native" },
 };
+
+const STUDY_LABEL = {
+  es: { "in-progress": "En curso", incomplete: "Sin terminar" },
+  en: { "in-progress": "In progress", incomplete: "Incomplete" },
+};
+
+/** Studies that are not finished must not read as current work or a degree. */
+function studyPeriod(e: Education, lang: "es" | "en"): string[] {
+  // Without an end date, "2018 – Actualidad" would be wrong for a study whose
+  // state the person has declared: show the start year and say the state.
+  const period = e.status && !e.endDate
+    ? formatMonthYear(e.startDate, lang)
+    : formatPeriod(e.startDate, e.endDate, lang);
+  const label = e.status === "in-progress" || e.status === "incomplete" ? STUDY_LABEL[lang][e.status] : "";
+  return [period, label];
+}
+
+/**
+ * The profile's section order plus any section it predates: a profile saved
+ * before a section existed must not silently hide it.
+ */
+export function orderedSections(order: SectionId[]): SectionId[] {
+  return [...order, ...SectionIdSchema.options.filter((s) => s !== "interests" && !order.includes(s))];
+}
+
+function skillsSection(
+  title: string, visible: Skill[], priority: string[],
+): SnapshotSection | undefined {
+  if (!visible.length) return undefined;
+  const prio = priority.map((n) => n.toLowerCase());
+  const rank = (s: Skill) => {
+    const i = prio.indexOf(s.name.toLowerCase());
+    return i === -1 ? prio.length : i;
+  };
+  // Groups keep the order in which the person entered them.
+  const groupOrder = [...new Set(visible.map((s) => s.group.trim()))];
+  const sorted = [...visible].sort((a, b) =>
+    rank(a) - rank(b) ||
+    groupOrder.indexOf(a.group.trim()) - groupOrder.indexOf(b.group.trim()) ||
+    a.name.localeCompare(b.name));
+  const grouped = sorted.filter((s) => s.group.trim());
+  return {
+    sectionId: "skills", title, items: [], inline: sorted.map((s) => s.name),
+    ...(grouped.length
+      ? { groups: Object.fromEntries(grouped.map((s) => [s.name.toLowerCase(), s.group.trim()])) }
+      : {}),
+  };
+}
 
 function overrideFor(overrides: ItemOverride[], itemId: string): ItemOverride | undefined {
   return overrides.find((o) => o.itemId === itemId);
@@ -73,7 +122,7 @@ export function buildResume(base: ProfessionalBase, profile: Profile): ResumeSna
 
   const sections: SnapshotSection[] = [];
 
-  for (const sectionId of rules.sectionOrder) {
+  for (const sectionId of orderedSections(rules.sectionOrder)) {
     if (rules.hiddenSections.includes(sectionId)) continue;
 
     switch (sectionId) {
@@ -127,17 +176,9 @@ export function buildResume(base: ProfessionalBase, profile: Profile): ResumeSna
         break;
       }
       case "skills": {
-        const visible = base.skills.filter((s) => included(overrides, s.id));
-        const prio = rules.skillPriority.map((n) => n.toLowerCase());
-        const sorted = [...visible].sort((a, b) => {
-          const ia = prio.indexOf(a.name.toLowerCase());
-          const ib = prio.indexOf(b.name.toLowerCase());
-          if (ia !== -1 || ib !== -1) return (ia === -1 ? 999 : ia) - (ib === -1 ? 999 : ib);
-          return a.name.localeCompare(b.name);
-        });
-        if (sorted.length) {
-          sections.push({ sectionId, title: t.skills, items: [], inline: sorted.map((s) => s.name) });
-        }
+        const section = skillsSection(
+          t.skills, base.skills.filter((s) => included(overrides, s.id)), rules.skillPriority);
+        if (section) sections.push(section);
         break;
       }
       case "education": {
@@ -146,7 +187,7 @@ export function buildResume(base: ProfessionalBase, profile: Profile): ResumeSna
           .map((x) => ({
             id: x.id,
             title: [x.degree, x.field].filter(Boolean).join(" · "),
-            subtitle: [x.institution, formatPeriod(x.startDate, x.endDate, lang)].filter(Boolean).join(" · "),
+            subtitle: [x.institution, ...studyPeriod(x, lang)].filter(Boolean).join(" · "),
             body: x.notes, bullets: [], meta: "",
           }));
         if (items.length) sections.push({ sectionId, title: t.education, items, inline: [] });
@@ -174,11 +215,26 @@ export function buildResume(base: ProfessionalBase, profile: Profile): ResumeSna
         if (items.length) sections.push({ sectionId, title: t.courses, items, inline: [] });
         break;
       }
+      case "activities": {
+        const items: SnapshotItem[] = base.activities
+          .filter((x) => included(overrides, x.id))
+          .map((x) => ({
+            id: x.id, title: x.name,
+            subtitle: [x.year, x.url].filter(Boolean).join(" · "),
+            body: overrideFor(overrides, x.id)?.textOverride || x.detail,
+            bullets: [], meta: "",
+          }));
+        if (items.length) sections.push({ sectionId, title: t.activities, items, inline: [] });
+        break;
+      }
       case "languages": {
         if (base.languages.length) {
           sections.push({
             sectionId, title: t.languages, items: [],
-            inline: base.languages.map((l) => `${l.name} (${LEVEL_LABEL[lang][l.level] ?? l.level})`),
+            inline: base.languages.map((l) => {
+              const level = l.cefr || (LEVEL_LABEL[lang][l.level] ?? l.level);
+              return `${l.name} (${[level, l.certification].filter(Boolean).join(", ")})`;
+            }),
           });
         }
         break;

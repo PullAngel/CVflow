@@ -1,13 +1,13 @@
 import { useState } from "react";
 import { useApp } from "../../state/store";
 import { Field, ListField, Modal, PaperPreview, splitList } from "../components/shared";
-import { buildResume } from "../../core/tailor/buildResume";
+import { buildResume, orderedSections } from "../../core/tailor/buildResume";
 import { id, ProfileSchema, type Profile, type SectionId } from "../../core/domain/model";
 
 const SECTION_LABEL: Record<SectionId, string> = {
   summary: "Resumen", skills: "Habilidades", experience: "Experiencia", projects: "Proyectos",
   education: "Educación", certifications: "Certificaciones", courses: "Cursos",
-  languages: "Idiomas", interests: "Intereses",
+  activities: "Práctica y comunidad", languages: "Idiomas", interests: "Intereses",
 };
 
 export function ProfilesPage() {
@@ -76,7 +76,7 @@ function ProfileEditor(props: { profile: Profile; onSave: (p: Profile) => void; 
   const setRules = (patch: Partial<Profile["rules"]>) => setP({ ...p, rules: { ...p.rules, ...patch } });
 
   const move = (sectionId: SectionId, dir: -1 | 1) => {
-    const order = [...p.rules.sectionOrder];
+    const order = orderedSections(p.rules.sectionOrder);
     const i = order.indexOf(sectionId);
     const j = i + dir;
     if (i < 0 || j < 0 || j >= order.length) return;
@@ -157,7 +157,7 @@ function ProfileEditor(props: { profile: Profile; onSave: (p: Profile) => void; 
         value={p.rules.summaryOverride} onChange={(v) => setRules({ summaryOverride: v })} />
 
       <h3 style={{ marginTop: 12 }}>Orden y visibilidad de secciones</h3>
-      {p.rules.sectionOrder.map((sec) => (
+      {orderedSections(p.rules.sectionOrder).map((sec) => (
         <div key={sec} className="spread" style={{ padding: "4px 0" }}>
           <span style={{ opacity: p.rules.hiddenSections.includes(sec) ? 0.4 : 1 }}>
             {SECTION_LABEL[sec]}

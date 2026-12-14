@@ -2,6 +2,18 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es/). Versionado [SemVer](https://semver.org/lang/es/).
 
+## [Sin publicar] — la Base guarda lo que trae un CV real
+
+### Agregado
+- Grupos de habilidades con nombre propio; el CV los muestra un renglón por grupo.
+- Idiomas: nivel MCER (A1 a C2) y certificado.
+- Estudios: recibido, en curso o sin terminar.
+- Sección "Práctica y comunidad". Los perfiles existentes la muestran sin tocarlos.
+- Sinónimos por habilidad, para el encaje futuro. No salen en el CV, no viajan a la IA ni respaldan texto.
+
+### Cambiado
+- Los enlaces del CV llevan su etiqueta delante.
+
 ## [1.4.0] — importar tu CV y animaciones
 
 ### Agregado

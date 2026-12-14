@@ -1,5 +1,6 @@
 /** DOCX exporter — ATS-safe single column, clean core properties. Lazy-loaded. */
 import type { ResumeSnapshot } from "../domain/model";
+import { contactText, inlineLines } from "./format";
 
 export async function toDocx(s: ResumeSnapshot, filename: string): Promise<void> {
   const { Document, Packer, Paragraph, TextRun, HeadingLevel } = await import("docx");
@@ -13,7 +14,7 @@ export async function toDocx(s: ResumeSnapshot, filename: string): Promise<void>
 
   children.push(new Paragraph({ heading: HeadingLevel.TITLE, children: [new TextRun({ text: s.fullName, size: 40, bold: true })] }));
   if (s.headline) children.push(para(s.headline, { size: 11, color: "444444" }));
-  const contact = [s.contactLine, ...s.links.map((l) => l.url)].filter(Boolean).join("  ·  ");
+  const contact = contactText(s);
   if (contact) children.push(para(contact, { size: 9, color: "555555" }));
 
   for (const sec of s.sections) {
@@ -21,7 +22,7 @@ export async function toDocx(s: ResumeSnapshot, filename: string): Promise<void>
       heading: HeadingLevel.HEADING_1, spacing: { before: 220, after: 60 },
       children: [new TextRun({ text: sec.title, bold: true, size: 24, color: "111111" })],
     }));
-    if (sec.inline.length) children.push(para(sec.inline.join(" · ")));
+    for (const line of inlineLines(sec, " · ")) children.push(para(line));
     for (const item of sec.items) {
       if (item.title) children.push(para(item.title, { bold: true, size: 10.5 }));
       if (item.subtitle) children.push(para(item.subtitle, { size: 9, color: "555555" }));

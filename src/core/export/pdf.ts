@@ -10,6 +10,7 @@
  * on mid-range phones.
  */
 import type { ResumeSnapshot } from "../domain/model";
+import { contactText, inlineLines } from "./format";
 
 export async function toPdf(s: ResumeSnapshot, filename: string): Promise<void> {
   const pdfMakeModule = await import("pdfmake/build/pdfmake");
@@ -22,12 +23,12 @@ export async function toPdf(s: ResumeSnapshot, filename: string): Promise<void> 
 
   content.push({ text: s.fullName, style: "name" });
   if (s.headline) content.push({ text: s.headline, style: "headline" });
-  const contactBits = [s.contactLine, ...s.links.map((l) => l.url)].filter(Boolean);
-  if (contactBits.length) content.push({ text: contactBits.join("  ·  "), style: "contact" });
+  const contact = contactText(s);
+  if (contact) content.push({ text: contact, style: "contact" });
 
   for (const sec of s.sections) {
     content.push({ text: sec.title, style: "sectionTitle" });
-    if (sec.inline.length) content.push({ text: sec.inline.join(" · "), style: "body" });
+    for (const line of inlineLines(sec, " · ")) content.push({ text: line, style: "body" });
     for (const item of sec.items) {
       if (item.title) content.push({ text: item.title, style: "itemTitle" });
       if (item.subtitle) content.push({ text: item.subtitle, style: "itemSubtitle" });

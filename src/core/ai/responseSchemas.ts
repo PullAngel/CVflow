@@ -96,7 +96,7 @@ export const proposalsResponseSchema: ResponseSchema = {
         type: "STRING",
         enum: [
           "summary", "experience", "projects", "skills", "education",
-          "certifications", "courses", "languages", "interests",
+          "certifications", "courses", "activities", "languages", "interests",
         ],
         description: "Sección del CV afectada.",
       },
