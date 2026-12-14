@@ -110,7 +110,7 @@ Si detectás una mejora pequeña que no aumenta la complejidad pero sí el produ
 
 ## Siguiente fase según el Blueprint (cuando el usuario la pida)
 
-La importación de CV (DOCX, TXT o texto pegado) ya está en `src/core/import/`; falta leer PDF directo, que requiere una dependencia nueva. Del `docs/BLUEPRINT.md` §8 queda: sugerencia de perfil por afinidad léxica, detección de portapapeles, Web Share Target API para Android, medidor de completitud de la base.
+La importación de CV (PDF, DOCX, TXT o texto pegado) y el medidor de completitud ya están. Del `docs/BLUEPRINT.md` §8 queda: sugerencia de perfil por afinidad léxica, detección de portapapeles y Web Share Target API para Android.
 
 También pendiente y ya identificado con datos reales: **secciones personalizadas** — un CV real de prueba (ciberseguridad) tenía secciones ("Cybersecurity Practice", "Community") que no mapean limpiamente a los `SectionId` actuales. Documentado como hueco real, no resuelto todavía.
 

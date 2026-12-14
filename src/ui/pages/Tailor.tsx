@@ -32,7 +32,7 @@ export function TailorPage({ onOpenSettings, onOpenBase, onImportCv }: {
           Tus datos se guardan en este dispositivo.
         </p>
         <ol>
-          <li><div><b>Importa tu CV</b><span>Sube un Word o pega el texto. También puedes llenarlo a mano.</span></div></li>
+          <li><div><b>Importa tu CV</b><span>Sube un PDF o Word, o pega el texto. También puedes llenarlo a mano.</span></div></li>
           <li><div><b>Crea un perfil y pega la oferta</b><span>El perfil define idioma, longitud y qué destacar.</span></div></li>
           <li><div><b>Revisa y descarga</b><span>En PDF o DOCX, listo para enviar.</span></div></li>
         </ol>

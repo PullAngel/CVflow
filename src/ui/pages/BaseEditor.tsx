@@ -2,6 +2,7 @@ import { useState, type ReactNode } from "react";
 import { useApp } from "../../state/store";
 import { Field, ListField, Modal, splitList } from "../components/shared";
 import { ImportCv } from "../components/ImportCv";
+import { Completeness } from "../components/Completeness";
 import { AnswerBankEditor } from "../components/AnswerBank";
 import { EntityForm } from "../components/EntityForm";
 import {
@@ -61,6 +62,8 @@ export function BasePage({ startImport, onImportClosed, onOpenSettings }: {
           }}
         />
       )}
+
+      <Completeness />
 
       <PersonalSection key={`personal-${imports}`} />
       <ExperienceSection onAdded={added} />

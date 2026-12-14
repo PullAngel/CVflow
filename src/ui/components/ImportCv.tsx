@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 import { useApp } from "../../state/store";
 import { Field, Modal } from "./shared";
 import { docxToText } from "../../core/import/docxText";
+import { pdfToText } from "../../core/import/pdfText";
 import {
   buildDraft, extractContact, guessName, looksScrambled, mergeImport, redactCvText,
   type CandidateSection, type ImportDraft,
@@ -14,6 +15,15 @@ const SECTION_LABEL: Record<CandidateSection, string> = {
   certifications: "Certificaciones", activities: "Práctica y comunidad", languages: "Idiomas",
   skills: "Habilidades",
 };
+
+/** The PDF library is heavy: it is downloaded only when a PDF is chosen. */
+async function readPdf(data: ArrayBuffer): Promise<string> {
+  const [pdfjs, worker] = await Promise.all([
+    import("pdfjs-dist"), import("pdfjs-dist/build/pdf.worker.min.mjs?url"),
+  ]);
+  pdfjs.GlobalWorkerOptions.workerSrc = worker.default;
+  return pdfToText(data, pdfjs);
+}
 
 /** Paste or upload a CV, check what was understood, add what you tick. */
 export function ImportCv({ onClose, onImported, onOpenSettings }: {
@@ -37,8 +47,9 @@ export function ImportCv({ onClose, onImported, onOpenSettings }: {
   const readFile = async (file: File) => {
     setError("");
     try {
-      setText(file.name.toLowerCase().endsWith(".docx")
-        ? await docxToText(await file.arrayBuffer())
+      const name = file.name.toLowerCase();
+      setText(name.endsWith(".pdf") ? await readPdf(await file.arrayBuffer())
+        : name.endsWith(".docx") ? await docxToText(await file.arrayBuffer())
         : await file.text());
       setName(null);
     } catch (e) {
@@ -86,11 +97,11 @@ export function ImportCv({ onClose, onImported, onOpenSettings }: {
       {!draft && (
         <>
           <p className="muted small">
-            Sube un .docx o .txt, o copia el texto de tu PDF y pégalo aquí.
+            Sube un PDF, .docx o .txt, o pega el texto. El archivo se lee en tu dispositivo.
           </p>
           <label className="field">
             <span>Archivo</span>
-            <input type="file" accept=".docx,.txt,.md" disabled={busy}
+            <input type="file" accept=".pdf,.docx,.txt,.md" disabled={busy}
               onChange={(e) => { const file = e.target.files?.[0]; if (file) void readFile(file); }} />
           </label>
           <Field label="Texto del CV" textarea value={text} onChange={setText}
