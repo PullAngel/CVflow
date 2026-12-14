@@ -25,7 +25,7 @@ const IGNORED_KEYS = new Set([
 ]);
 
 /** Technologies that must be in the base even when written in lowercase. */
-const TECH = new Set(`
+export const TECH = new Set(`
   docker kubernetes jenkins terraform ansible selenium cypress playwright appium postman jmeter
   python java javascript typescript kotlin golang ruby php scala perl sql nosql mysql postgresql
   postgres mongodb redis oracle aws azure gcp linux react angular vue svelte node nodejs django

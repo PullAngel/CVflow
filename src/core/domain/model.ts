@@ -399,7 +399,30 @@ export const AnswerSchema = z.object({
   /** Profile id → what differs for that profile. */
   byProfile: z.record(z.string(), z.object({ short: z.string().default(""), long: z.string().default("") })).default({}),
 });
-export const ApplicationKitSchema = z.object({ answers: z.array(AnswerSchema).default([]) });
+/** What the person will not accept. Empty means no limit. */
+export const PreferencesSchema = z.object({
+  modes: z.array(z.enum(["remote", "hybrid", "onsite"])).default([]),
+  seniority: z.array(z.enum(["junior", "semi", "senior", "lead"])).default([]),
+  minSalary: z.object({ amount: z.string().default(""), currency: z.enum(["ARS", "USD"]).default("ARS") }).default({}),
+  excludedTech: z.array(z.string()).default([]),
+  excludedCompanies: z.array(z.string()).default([]),
+});
+
+/** A posting kept to decide on later. */
+export const SavedPostingSchema = z.object({
+  id: z.string(),
+  rawText: z.string(),
+  company: z.string().default(""),
+  url: z.string().default(""),
+  savedAt: z.number(),
+});
+
+export const ApplicationKitSchema = z.object({
+  answers: z.array(AnswerSchema).default([]),
+  preferences: PreferencesSchema.default({}),
+  postings: z.array(SavedPostingSchema).default([]),
+});
+export type Preferences = z.infer<typeof PreferencesSchema>;
 export type Answer = z.infer<typeof AnswerSchema>;
 export type ApplicationKit = z.infer<typeof ApplicationKitSchema>;
 

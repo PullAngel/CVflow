@@ -59,6 +59,8 @@ export default defineConfig({
         display: "standalone",
         start_url: base,
         scope: base,
+        // Android's share sheet can send a posting straight to the app.
+        share_target: { action: base, method: "GET", params: { title: "title", text: "text", url: "url" } },
         id: base,
         background_color: "#f4f6f8",
         theme_color: "#ffffff",

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useApp } from "../../state/store";
 import { Field, ListField, PaperPreview, ProposalCard, splitList } from "../components/shared";
 import { ExportStep } from "./TailorExport";
+import { SavedPostings, TriageCard } from "../components/Triage";
 import type { ResumeSnapshot } from "../../core/domain/model";
 import { compatibility, hasCompatibility } from "../../core/tailor/compatibility";
 import { estimateLength } from "../../core/export/estimate";
@@ -133,6 +134,9 @@ function InputStep({ onOpenSettings }: { onOpenSettings: () => void }) {
         {extra && <OptionalJobFields />}
       </div>
 
+      <TriageCard />
+      <SavedPostings />
+
       {!configured && (
         <div className="card">
           <p className="muted small" style={{ marginBottom: 8 }}>
@@ -145,7 +149,7 @@ function InputStep({ onOpenSettings }: { onOpenSettings: () => void }) {
       )}
 
       <button className="btn primary block" disabled={!hasJobText || !configured} onClick={() => void startAnalysis()}>
-        Analizar oferta
+        Postular: analizar con IA
       </button>
 
       {/*

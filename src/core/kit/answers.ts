@@ -5,7 +5,7 @@
  * never counts as evidence. The one exception is deliberate and visible:
  * answers saved from the AI's own questions are prefilled when it asks again.
  */
-import { id, type Answer, type ApplicationKit, type ProfessionalBase } from "../domain/model";
+import { ApplicationKitSchema, id, type Answer, type ApplicationKit, type ProfessionalBase } from "../domain/model";
 
 const QUESTIONS: [string, string][] = [
   ["salary-ars", "Pretensión salarial bruta mensual en ARS"],
@@ -19,8 +19,8 @@ const QUESTIONS: [string, string][] = [
   ["why", "¿Por qué te interesa el puesto?"],
 ];
 
-export const defaultKit = (): ApplicationKit => ({
-  answers: QUESTIONS.map(([key, question]) => ({ id: key, question, short: "", long: "", byProfile: {}, asked: false })),
+export const defaultKit = (): ApplicationKit => ApplicationKitSchema.parse({
+  answers: QUESTIONS.map(([key, question]) => ({ id: key, question })),
 });
 
 /** What to paste for a profile: its variant, or the general answer. */
@@ -39,7 +39,7 @@ export function editAnswer(a: Answer, profileId: string, patch: { short?: string
 }
 
 /** Months worked, counting overlapping jobs once. */
-function monthsWorked(base: ProfessionalBase, today: Date): number {
+export function monthsWorked(base: ProfessionalBase, today: Date): number {
   const month = (value: string) => {
     const m = /^(\d{4})(?:-(\d{1,2}))?/.exec(value.trim());
     return m ? Number(m[1]) * 12 + Number(m[2] ?? 1) - 1 : null;
@@ -105,7 +105,7 @@ export function rememberAnswers(
     if (!text) continue;
     // A sentence or two is what form fields take; anything longer is "long".
     const patch = text.length <= 150 ? { short: text, long: "" } : { short: "", long: text };
-    const i = findAsked({ answers }, question);
+    const i = findAsked({ ...kit, answers }, question);
     if (i < 0) {
       answers.push({ id: id(), question: question.trim(), byProfile: {}, asked: true, ...patch });
     } else {
@@ -113,5 +113,5 @@ export function rememberAnswers(
       answers[i] = editAnswer(answers[i], variant ? profileId : "", patch);
     }
   }
-  return { answers };
+  return { ...kit, answers };
 }

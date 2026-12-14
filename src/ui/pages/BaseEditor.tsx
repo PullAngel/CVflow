@@ -3,6 +3,7 @@ import { useApp } from "../../state/store";
 import { Field, ListField, Modal, splitList } from "../components/shared";
 import { ImportCv } from "../components/ImportCv";
 import { Completeness } from "../components/Completeness";
+import { LimitsEditor } from "../components/Triage";
 import { AnswerBankEditor } from "../components/AnswerBank";
 import { EntityForm } from "../components/EntityForm";
 import {
@@ -174,6 +175,7 @@ export function BasePage({ startImport, onImportClosed, onOpenSettings }: {
       />
       <OtherSection key={`other-${imports}`} />
       <AnswerBankEditor />
+      <LimitsEditor />
 
       {pending && (
         <LivingProfileDialog

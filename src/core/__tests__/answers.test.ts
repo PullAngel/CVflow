@@ -104,14 +104,14 @@ describe("respuestas a las preguntas de la IA", () => {
   it("si el perfil tiene variante, se actualiza la variante y no la general", () => {
     let kit = rememberAnswers(defaultKit(), [{ question: Q, answer: "general" }], "");
     const id = kit.answers.at(-1)!.id;
-    kit = { answers: kit.answers.map((a) => (a.id === id ? editAnswer(a, "seg", { short: "vieja" }) : a)) };
+    kit = { ...kit, answers: kit.answers.map((a) => (a.id === id ? editAnswer(a, "seg", { short: "vieja" }) : a)) };
     kit = rememberAnswers(kit, [{ question: Q, answer: "nueva" }], "seg");
     expect(recallAnswers(kit, [Q], "seg")).toEqual(["nueva"]);
     expect(recallAnswers(kit, [Q], "qa")).toEqual(["general"]);
   });
 
   it("lo que se cargó a mano en el banco nunca se rellena hacia la IA", () => {
-    const manual = { answers: defaultKit().answers.map((a) => ({ ...a, short: "900000" })) };
+    const manual = { ...defaultKit(), answers: defaultKit().answers.map((a) => ({ ...a, short: "900000" })) };
     expect(recallAnswers(manual, [manual.answers[0].question], "")).toEqual([""]);
   });
 });

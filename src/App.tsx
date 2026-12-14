@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useApp } from "./state/store";
 import { Icon } from "./ui/components/Icons";
 import { startSessionAutosave } from "./state/sessionAutosave";
+import { sharedJob } from "./core/triage/triage";
 import { ErrorBoundary } from "./ui/components/ErrorBoundary";
 import { TailorPage } from "./ui/pages/Tailor";
 import { BasePage } from "./ui/pages/BaseEditor";
@@ -19,6 +20,20 @@ const TABS: { tab: Tab; label: string }[] = [
   { tab: "settings", label: "Ajustes" },
 ];
 
+/**
+ * A posting shared from the phone arrives in the address. Take it once and
+ * clean the address, so a reload does not paste it again.
+ */
+function takeSharedPosting() {
+  const shared = sharedJob(window.location.search);
+  if (!shared) return;
+  window.history.replaceState(null, "", window.location.pathname);
+  const { session, resetSession, updateSessionJob } = useApp.getState();
+  const inProgress = session.step !== "input";
+  if (inProgress && !window.confirm("Tienes una postulación en curso. ¿Reemplazarla por el aviso compartido?")) return;
+  void (inProgress ? resetSession() : Promise.resolve()).then(() => updateSessionJob(shared));
+}
+
 export default function App() {
   // Fine-grained subscriptions: this shell only re-renders when readiness
   // changes, never when the user types into the job description.
@@ -28,8 +43,11 @@ export default function App() {
   const [startImport, setStartImport] = useState(false);
 
   useEffect(() => {
-    void init();
-    return startSessionAutosave();
+    let current = true;
+    // Only after loading: a session restored later would overwrite it.
+    void init().then(() => { if (current) takeSharedPosting(); });
+    const stop = startSessionAutosave();
+    return () => { current = false; stop(); };
   }, [init]);
 
   if (!ready) return null;

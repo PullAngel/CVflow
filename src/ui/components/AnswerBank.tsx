@@ -16,7 +16,7 @@ export function AnswerBankEditor() {
   const [question, setQuestion] = useState("");
   const suggestions = suggestedAnswers(base);
   const save = (next: Answer) =>
-    void setKit({ answers: kit.answers.map((a) => (a.id === next.id ? next : a)) });
+    void setKit({ ...kit, answers: kit.answers.map((a) => (a.id === next.id ? next : a)) });
   const answered = kit.answers.filter((a) => a.short || a.long).length;
 
   return (
@@ -54,7 +54,7 @@ export function AnswerBankEditor() {
         })}
         <Field label="Otra pregunta" value={question} onChange={setQuestion} placeholder="La que te hayan hecho en un aviso" />
         <button className="btn" disabled={!question.trim()} onClick={() => {
-          void setKit({ answers: [...kit.answers, { id: id(), question: question.trim(), short: "", long: "", byProfile: {}, asked: false }] });
+          void setKit({ ...kit, answers: [...kit.answers, { id: id(), question: question.trim(), short: "", long: "", byProfile: {}, asked: false }] });
           setQuestion("");
         }}>Agregar pregunta</button>
       </div>

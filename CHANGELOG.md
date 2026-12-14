@@ -14,6 +14,8 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es/). Versionado
 - La revisión previa a importar va agrupada por sección.
 - Aviso cuando el texto pegado parece mezclado por columnas.
 - Banco de respuestas para los formularios: corta y larga, variante por Perfil y botón de copiar. Va en el respaldo y no se envía a la IA.
+- Triage del aviso sin IA: tus límites, señales de aviso poco serio y encaje con sinónimos, separando lo que tienes de lo que no. Avisos guardados para decidir después.
+- Compartir un aviso desde Android abre CVflow con el texto cargado.
 - Importar el CV directamente desde PDF, leído en el dispositivo (`pdfjs-dist`, cargado solo al usarlo).
 - Medidor de completitud de la experiencia, con lo próximo a completar.
 - Las respuestas a las preguntas de la IA se pueden guardar en el banco; aparecen escritas cuando las repite.
