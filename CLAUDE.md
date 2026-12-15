@@ -16,7 +16,7 @@ Sin servidor propio, sin cuentas, sin cobro. Los datos viven solo en el disposit
 
 ## Estado real ahora mismo
 
-**Versión:** 1.4.0. **Sprints 1 y 2 del plan completados** (ver `docs/SPRINT_PLAN.md` y `CHANGELOG.md`).
+**Versión:** 1.5.0 en `dev`, sin publicar (`main` sigue en 1.2.8). Suma importación de PDF, medidor de completitud, triage del aviso, banco de respuestas y paquete de postulación: 164 pruebas. Falta probarla con Gemini real, un CV real y un teléfono. El detalle está en `CHANGELOG.md`; el texto de abajo sobre la 1.4.0 es historia.
 
 **Esto es lo más importante de todo el archivo:** el proyecto se construyó y verificó extensamente por lectura y por tipos, pero **recién esta semana se ejecutó por primera vez con dependencias reales**, en la máquina del usuario (Windows). Esa primera ejecución encontró y corrigió tres bugs genuinos que ninguna revisión de código había detectado:
 
@@ -110,7 +110,7 @@ Si detectás una mejora pequeña que no aumenta la complejidad pero sí el produ
 
 ## Siguiente fase según el Blueprint (cuando el usuario la pida)
 
-La importación de CV (PDF, DOCX, TXT o texto pegado) y el medidor de completitud ya están. Del `docs/BLUEPRINT.md` §8 queda: sugerencia de perfil por afinidad léxica, detección de portapapeles y Web Share Target API para Android.
+La importación de CV, el medidor de completitud, el triage y el compartir desde Android ya están. Del `docs/BLUEPRINT.md` §8 queda: sugerencia de perfil por afinidad léxica y detección de portapapeles. Del plan de mejoras queda el seguimiento de postulaciones enviadas.
 
 También pendiente y ya identificado con datos reales: **secciones personalizadas** — un CV real de prueba (ciberseguridad) tenía secciones ("Cybersecurity Practice", "Community") que no mapean limpiamente a los `SectionId` actuales. Documentado como hueco real, no resuelto todavía.
 

@@ -2,7 +2,7 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es/). Versionado [SemVer](https://semver.org/lang/es/).
 
-## [Sin publicar] — la Base guarda lo que trae un CV real
+## [1.5.0] — la Base guarda lo que trae un CV real (en `dev`, sin publicar)
 
 ### Agregado
 - Grupos de habilidades con nombre propio; el CV los muestra un renglón por grupo.

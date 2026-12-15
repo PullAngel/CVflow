@@ -4,13 +4,15 @@
 
 CVFlow no es un generador de CVs. Es una **Base Profesional** estructurada — tu única fuente de verdad — desde la que se derivan CVs por perfil, cartas de presentación, correos y mensajes para LinkedIn, siempre con información real y nunca inventada.
 
+> **Estado:** la rama `dev` tiene la 1.5.0. La web publicada (`main`) es todavía la 1.2.8.
+
 ## Cómo funciona
 
-1. **Cargas tu Base Profesional una sola vez**: experiencias, logros cuantificables, proyectos, educación, cursos, certificaciones, idiomas y habilidades.
-2. **Creas perfiles** ("QA", "QA + SQL", "Ciberseguridad", "English"...). Un perfil no copia datos: es una configuración con reglas propias — idioma, longitud, tono, prioridad de habilidades, orden de secciones, palabras prohibidas y nivel de creatividad permitido a la IA.
-3. **Pegas una oferta laboral.** La IA la analiza, la compara contra tu base, y si le falta información importante, pregunta antes de continuar.
-4. **Revisas un changelog de cambios propuestos** — "Moví SQL al resumen", "Resumí la experiencia en Retail" — y aceptas, rechazas o editas cada uno. Nada se aplica sin tu aprobación, y un validador local descarta cualquier propuesta que intente inventar experiencia.
-5. **Exportas**: PDF con metadatos limpios y keywords ATS, DOCX, Markdown o texto plano. Y generas correo, carta y mensaje de LinkedIn a juego.
+1. **Cargas tu Base Profesional una sola vez**, importando tu CV (PDF, DOCX, TXT o texto pegado) o a mano: experiencias, logros, proyectos, práctica y comunidad, estudios con su estado, idiomas con nivel MCER y habilidades agrupadas. Un medidor indica qué falta.
+2. **Creas perfiles** ("QA", "Ciberseguridad", "English"...). Un perfil no copia datos: es una configuración con reglas propias (idioma, longitud, tono, prioridad de habilidades, orden de secciones, palabras prohibidas y creatividad permitida a la IA).
+3. **Pegas un aviso** (o lo compartes desde el teléfono) y ves si vale la pena, sin IA: tus límites, señales de aviso poco serio, qué tienes, qué falta y qué requisitos no se pudieron evaluar. Puedes guardarlo para después.
+4. **Si postulas**, la IA analiza el aviso, pregunta lo que falta y propone cambios que aceptas, rechazas o editas uno por uno. Un validador local descarta lo inventado. Sin IA también puedes generar el CV.
+5. **Envías el paquete**: CV en PDF, DOCX, Markdown o texto; correo, pedido de referido, mensaje a quien recluta, "¿por qué esta empresa?" y carta; y tus respuestas guardadas para los formularios. CVFlow no envía nada: marcas "Ya la envié".
 
 Cada generación queda guardada como una **versión** que puedes comparar, restaurar o eliminar.
 
@@ -24,11 +26,11 @@ Cada generación queda guardada como una **versión** que puedes comparar, resta
 
 ## Instalación
 
-Requisitos: Node.js ≥ 18.
+Requisitos: Node.js 20 o superior.
 
 ```bash
-git clone https://github.com/tu-usuario/cvflow.git
-cd cvflow
+git clone -b dev https://github.com/PullAngel/CVflow.git
+cd CVflow
 npm install
 npm run dev        # desarrollo en http://localhost:5173
 ```
@@ -103,6 +105,8 @@ En el navegador del teléfono, en ese dominio. No hay servidor, cuenta ni sincro
 
 ## Documentación
 
+- [`CHANGELOG.md`](CHANGELOG.md) — qué cambió en cada versión.
+- [`docs/CLAUDE_EN_ARTIFACT.md`](docs/CLAUDE_EN_ARTIFACT.md) — idea en evaluación: usar Claude desde un artefacto, sin API key.
 - [`docs/SPECIFICATION.md`](docs/SPECIFICATION.md) — especificación funcional y técnica completa, sin ambigüedades: la referencia para cualquier equipo que construya o audite el proyecto.
 - [`docs/BLUEPRINT.md`](docs/BLUEPRINT.md) — diseño ideal objetivo (producto y arquitectura), independiente de lo ya construido: la línea base contra la que se audita hacia dónde evolucionar.
 - [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — arquitectura, decisiones técnicas y sus alternativas.
@@ -120,6 +124,9 @@ src/
 │   ├── prompt/      Prompt Engine: contexto dinámico y mínimo
 │   ├── tailor/      Resolver, validador anti-invención, aplicación de cambios, diff
 │   ├── export/      PDF · DOCX · Markdown · texto plano (carga diferida)
+│   ├── import/      Lectura de CV (PDF, DOCX, texto)
+│   ├── triage/      "¿Vale la pena?": límites, señales y requisitos, sin IA
+│   ├── kit/         Banco de respuestas y preferencias
 │   └── demo/        Datos del modo demo
 ├── state/           Store de aplicación (Zustand)
 └── ui/              Páginas y componentes React
