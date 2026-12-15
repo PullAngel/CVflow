@@ -10,9 +10,10 @@
  *   at-rest encryption later means changing these two functions only.
  */
 import Dexie, { type Table } from "dexie";
+import { MemoryDb } from "./memoryDb";
 import {
   type ProfessionalBase, type Profile, type Version, type Settings, type TailorSession,
-  type ApplicationKit, ApplicationKitSchema, ProfessionalBaseSchema, SettingsSchema, TailorSessionSchema,
+  type ApplicationKit, ApplicationKitSchema, type Application, ApplicationLogSchema, ProfessionalBaseSchema, SettingsSchema, TailorSessionSchema,
 } from "../domain/model";
 
 /** Encryption seam. Today: identity. Tomorrow: AES-GCM with a user passphrase. */
@@ -36,12 +37,33 @@ class CVFlowDB extends Dexie {
   }
 }
 
-export const db = new CVFlowDB();
+export let db: CVFlowDB = new CVFlowDB();
+
+/**
+ * Some hosts (a sandboxed frame) refuse IndexedDB. The caller finds that out
+ * with `canUseIndexedDB` and switches to memory before anything is read.
+ */
+export function useMemoryStorage(): void {
+  db = new MemoryDb() as unknown as CVFlowDB;
+}
+
+export async function canUseIndexedDB(timeoutMs = 2000): Promise<boolean> {
+  try {
+    await Promise.race([
+      db.open(),
+      new Promise((_, reject) => setTimeout(() => reject(new Error("timeout")), timeoutMs)),
+    ]);
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 const BASE_KEY = "professionalBase";
 const SETTINGS_KEY = "settings";
 const SESSION_KEY = "activeSession";
 const KIT_KEY = "applicationKit";
+const APPLICATIONS_KEY = "applications";
 
 /* ------------------------------ Professional Base ------------------------- */
 
@@ -66,6 +88,18 @@ export async function loadKit(): Promise<ApplicationKit> {
 
 export async function saveKit(kit: ApplicationKit): Promise<void> {
   await db.kv.put({ key: KIT_KEY, value: serialize(kit) });
+}
+
+/* ------------------------------ Application log --------------------------- */
+
+export async function loadApplications(): Promise<Application[]> {
+  const row = await db.kv.get(APPLICATIONS_KEY);
+  const parsed = ApplicationLogSchema.safeParse(deserialize(row?.value ?? {}));
+  return parsed.success ? parsed.data.items : [];
+}
+
+export async function saveApplications(items: Application[]): Promise<void> {
+  await db.kv.put({ key: APPLICATIONS_KEY, value: serialize({ items }) });
 }
 
 /* ---------------------------------- Profiles ------------------------------ */

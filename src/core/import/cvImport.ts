@@ -231,6 +231,14 @@ export function buildDraft(extracted: ExtractedCv, contact: Contact, sourceText:
 
 /* ---------------------------------- merge --------------------------------- */
 
+/** "ANA PÉREZ" → "Ana Pérez"; a name already in mixed case is left as written. */
+const titleCase = (name: string) => {
+  const n = name.trim();
+  return n === n.toUpperCase()
+    ? n.toLowerCase().replace(/(^|[\s'-])(\p{L})/gu, (_m, sep: string, ch: string) => sep + ch.toUpperCase())
+    : n;
+};
+
 const signature = (item: Record<string, unknown>) =>
   [item.role, item.company, item.name, item.degree, item.institution]
     .filter(Boolean).join("|").toLowerCase();
@@ -244,9 +252,21 @@ const FILLABLE = ["group", "cefr", "certification", "status"] as const;
  */
 export function mergeImport(
   base: ProfessionalBase, draft: ImportDraft, selected: ReadonlySet<string>,
+  opts: { replacePersonal?: boolean } = {},
 ): ProfessionalBase {
   const next = structuredClone(base);
   const p = next.personal;
+  // The person asked for their own contact data to replace what is there
+  // (typically the demo's). Only what the CV really has replaces anything.
+  if (opts.replacePersonal) {
+    if (draft.contact.fullName) p.fullName = titleCase(draft.contact.fullName);
+    if (draft.contact.email) p.email = draft.contact.email;
+    if (draft.contact.phone) p.phone = draft.contact.phone;
+    if (draft.contact.links.length) p.links = draft.contact.links;
+    if (draft.headline) p.headline = draft.headline;
+    if (draft.summary) p.summary = draft.summary;
+    if (draft.location) p.location = draft.location;
+  }
   p.fullName ||= draft.contact.fullName;
   p.email ||= draft.contact.email;
   p.phone ||= draft.contact.phone;

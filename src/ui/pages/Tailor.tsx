@@ -1,3 +1,4 @@
+import { OfferInput } from "../components/OfferInput";
 import { useState } from "react";
 import { useApp } from "../../state/store";
 import { Field, ListField, PaperPreview, ProposalCard, splitList } from "../components/shared";
@@ -7,6 +8,7 @@ import type { ResumeSnapshot } from "../../core/domain/model";
 import { compatibility, hasCompatibility } from "../../core/tailor/compatibility";
 import { estimateLength } from "../../core/export/estimate";
 import { recallAnswers, rememberAnswers } from "../../core/kit/answers";
+import { isAIReady } from "../../core/ai/providers";
 
 const STEP_COUNT = 4; // oferta → propuestas → edición → exportación
 
@@ -98,15 +100,17 @@ function InputStep({ onOpenSettings }: { onOpenSettings: () => void }) {
   // on every keystroke.
   const hasJobText = useApp((s) => s.session.job.rawText.trim().length > 0);
   const step = useApp((s) => s.session.step);
+  const jobUrl = useApp((s) => s.session.job.url);
+  const fromSearch = useApp((s) => s.session.job.url !== "" && s.session.job.rawText.length < 600 && !s.session.job.reading);
+  const aiReady = useApp((s) => isAIReady(s.settings));
   const hasKey = useApp((s) => Boolean(s.settings.apiKeys[s.settings.aiProviderId]));
-  const hasModel = useApp((s) => Boolean(s.settings.favoriteModels[s.settings.aiProviderId]));
   const selectProfile = useApp((s) => s.selectProfile);
   const startAnalysis = useApp((s) => s.startAnalysis);
   const startManual = useApp((s) => s.startManual);
   const cancelAnalysis = useApp((s) => s.cancelAnalysis);
   const [extra, setExtra] = useState(false);
 
-  const configured = hasKey && hasModel;
+  const configured = aiReady;
 
   if (step === "analyzing") {
     return (
@@ -127,13 +131,22 @@ function InputStep({ onOpenSettings }: { onOpenSettings: () => void }) {
             {profiles.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
           </select>
         </label>
-        <JobTextField />
+        <OfferInput Paste={JobTextField} />
         <button className="btn ghost" onClick={() => setExtra(!extra)}>
           {extra ? "Ocultar datos opcionales" : "Agregar datos opcionales"}
         </button>
         {extra && <OptionalJobFields />}
       </div>
 
+      {fromSearch && (
+        <div className="card">
+          <p className="small">
+            Este aviso viene de una búsqueda y es solo un resumen.{" "}
+            {jobUrl.startsWith("https://") && <a href={jobUrl} target="_blank" rel="noreferrer">Ábrelo</a>}
+            {" "}y pega aquí el texto completo, o tráelo con «Link del aviso», para que el análisis sea bueno.
+          </p>
+        </div>
+      )}
       <TriageCard />
       <SavedPostings />
 

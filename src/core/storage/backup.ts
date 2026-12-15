@@ -3,16 +3,18 @@
  * Backups are plain JSON, versioned, validated with Zod on import.
  * API keys are deliberately excluded from backups.
  */
+import { saveFile } from "../export/save";
 import { BackupSchema, SCHEMA_VERSION, type Backup } from "../domain/model";
-import { db, loadBase, loadKit, loadSettings, saveBase, saveKit, saveSettings } from "./db";
+import { db, loadApplications, loadBase, loadKit, loadSettings, saveApplications, saveBase, saveKit, saveSettings } from "./db";
 
 export async function createBackup(): Promise<Backup> {
-  const [base, profiles, versions, settings, kit] = await Promise.all([
+  const [base, profiles, versions, settings, kit, applications] = await Promise.all([
     loadBase(),
     db.profiles.toArray(),
     db.versions.toArray(),
     loadSettings(),
     loadKit(),
+    loadApplications(),
   ]);
   const { apiKeys: _omitted, ...safeSettings } = settings;
   return {
@@ -23,19 +25,17 @@ export async function createBackup(): Promise<Backup> {
     profiles,
     versions,
     kit,
+    applications,
     settings: safeSettings,
   };
 }
 
 export async function downloadBackup(): Promise<void> {
   const backup = await createBackup();
-  const blob = new Blob([JSON.stringify(backup, null, 2)], { type: "application/json" });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = `cvflow-backup-${new Date().toISOString().slice(0, 10)}.json`;
-  a.click();
-  URL.revokeObjectURL(url);
+  await saveFile(
+    `cvflow-backup-${new Date().toISOString().slice(0, 10)}.json`,
+    new Blob([JSON.stringify(backup, null, 2)], { type: "application/json" }),
+  );
 }
 
 export async function importBackup(json: string): Promise<{ ok: true } | { ok: false; error: string }> {
@@ -59,6 +59,8 @@ export async function importBackup(json: string): Promise<{ ok: true } | { ok: f
     await db.versions.bulkPut(backup.versions);
     // An older backup has no answer bank: keep the one on this device.
     if (backup.kit) await saveKit(backup.kit);
+    // Same for the application log: an older backup has none.
+    if (backup.applications) await saveApplications(backup.applications);
   });
   const current = await loadSettings();
   await saveSettings({ ...current, ...backup.settings, apiKeys: current.apiKeys });

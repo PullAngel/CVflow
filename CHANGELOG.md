@@ -4,7 +4,22 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es/). Versionado
 
 ## [1.5.0] — la Base guarda lo que trae un CV real (en `dev`, sin publicar)
 
+### Agregado (versión artefacto)
+- Pantalla de saludo la primera vez (unos 3,7 s, se cierra con toque, Enter o Escape; respeta "reducir movimiento"). No aparece si ya hay datos.
+- Cuatro pestañas con subpestañas (Mi perfil, Adaptar, Historial, Ajustes) y flecha de volver.
+- Historial > Postulaciones: estados, próximo paso con fecha, "Para hacer" y revisión de seguimiento con IA (solo envía puesto, empresa, estado, fechas y próximo paso). Cada postulación guarda una copia del CV usado ("Ver CV usado", PDF), que sobrevive aunque borres la versión.
+- Adaptar desde texto, link (búsqueda web, solo si la fuente coincide), capturas (hasta 4) o LinkedIn con marcador; lista de lo que el aviso pide; aviso vencido marcado.
+- Buscar: oculta avisos cerrados, sin fecha o de más de 30 días y dice cuántos; filtros guardados.
+- Importar CV: normaliza claves y fechas; opción de quitar los datos de ejemplo.
+- Copia completa en tu cuenta de Claude (partes de 80.000 caracteres) con respaldo previo; "Tus datos": guardar ahora, volver atrás, borrar todo.
+
 ### Agregado
+- Versión como artefacto de Claude, sin API key (`npm run build:artifact`, ver `docs/CLAUDE_EN_ARTIFACT.md`): Haiku como motor y Sonnet en momentos declarados.
+- Búsqueda inversa de ofertas: Claude busca en la web avisos que encajan con tus CV, sin enviar nombre, contacto, empresas ni estudios, y se adapta el CV más parecido. Solo se muestran avisos con enlace devuelto por la búsqueda.
+- Confirmaciones dentro de la página en vez de `confirm()`, que el sandbox ignora.
+- Los archivos exportados salen por un único punto, para poder guardar desde un marco que no permite descargas.
+- Almacenamiento en memoria si el navegador rechaza IndexedDB, y copia opcional en `window.storage`.
+- El aviso y lo escrito por la persona llegan a la IA marcados como datos, no instrucciones (con prueba).
 - Grupos de habilidades con nombre propio; el CV los muestra un renglón por grupo.
 - Idiomas: nivel MCER (A1 a C2) y certificado.
 - Estudios: recibido, en curso o sin terminar.

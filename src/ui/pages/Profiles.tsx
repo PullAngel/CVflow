@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { ask } from "../dialog";
 import { useApp } from "../../state/store";
 import { Field, ListField, Modal, PaperPreview, splitList } from "../components/shared";
 import { buildResume, orderedSections } from "../../core/tailor/buildResume";
@@ -49,7 +50,7 @@ export function ProfilesPage() {
           <div className="row">
             <button className="btn ghost" onClick={() => setPreviewing(p)}>Vista</button>
             <button className="btn ghost" onClick={() => setEditing(structuredClone(p))}>Editar</button>
-            <button className="btn ghost danger" onClick={() => { if (confirm(`¿Eliminar el perfil “${p.name}”? Sus versiones guardadas también se eliminarán.`)) void removeProfile(p.id); }}>Eliminar</button>
+            <button className="btn ghost danger" onClick={() => { void ask(`¿Eliminar el perfil “${p.name}”? Sus versiones guardadas también se eliminarán.`).then((ok) => { if (ok) void removeProfile(p.id); }); }}>Eliminar</button>
           </div>
         </div>
       ))}

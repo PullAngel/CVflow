@@ -35,7 +35,7 @@ export interface Fit {
   unread: string[];
 }
 
-function fitFor(text: string, base: ProfessionalBase, profile: Profile): Fit {
+export function fitFor(text: string, base: ProfessionalBase, profile: Profile): Fit {
   const own = [
     ...base.skills.map((s) => ({ name: s.name.trim(), terms: [s.name, ...s.aliases] })),
     ...[...base.experiences, ...base.projects].flatMap((e) => e.technologies)

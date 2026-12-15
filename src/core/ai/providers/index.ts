@@ -5,12 +5,30 @@
 import type { AIProvider, AIRequest } from "../AIProvider";
 import { geminiProvider } from "./gemini";
 
-export const providers: Record<string, AIProvider> = {
+export let providers: Record<string, AIProvider> = {
   [geminiProvider.meta.id]: geminiProvider,
 };
+let fallback: AIProvider = geminiProvider;
 
-export const getProvider = (providerId: string): AIProvider =>
-  providers[providerId] ?? geminiProvider;
+/**
+ * A build that can only talk to one engine (the Claude artifact has no way to
+ * reach Google) registers it as the only one, so nothing stale can be selected
+ * from settings saved by another build.
+ */
+export function useOnlyProvider(provider: AIProvider): void {
+  providers = { [provider.meta.id]: provider };
+  fallback = provider;
+}
+
+export const getProvider = (providerId: string): AIProvider => providers[providerId] ?? fallback;
+
+/** A provider that needs no key is ready as it is; the rest need key and model. */
+export function isAIReady(
+  settings: { aiProviderId: string; apiKeys: Record<string, string>; favoriteModels: Record<string, string> },
+): boolean {
+  const p = getProvider(settings.aiProviderId);
+  return !p.meta.requiresKey || Boolean(settings.apiKeys[p.meta.id] && settings.favoriteModels[p.meta.id]);
+}
 
 /**
  * The request behind Settings' "Probar conexión".

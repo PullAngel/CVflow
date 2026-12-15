@@ -163,3 +163,42 @@ describe("texto mezclado por columnas", () => {
     expect(looksScrambled(Array(10).fill("QA Analyst en la empresa Acme\t\tEne 2019 - Dic 2023").join("\n"))).toBe(false);
   });
 });
+
+describe("prompt de importación", () => {
+  it("fija las claves JSON, para que Claude no invente las suyas en español", () => {
+    const system = buildCvImportPrompt("texto").map((m) => m.content).join("\n");
+    for (const key of ['"experiences"', '"education"', '"achievements"', '"startDate"', '"cefr"', '"activities"']) expect(system).toContain(key);
+    expect(system).toContain("EXACTAMENTE estas claves");
+  });
+});
+
+import { buildDemoBase, hasDemoData, stripDemoData } from "../demo/demoData";
+
+describe("datos de ejemplo de la demo", () => {
+  it("se reconocen y se quitan sin tocar lo propio", () => {
+    const own = ProfessionalBaseSchema.parse({ personal: { fullName: "Ana Pérez" }, experiences: [{ id: "e1", role: "Soporte", company: "Mi empresa", location: "", startDate: "2020-01", endDate: null, summary: "", achievements: [], technologies: [], tags: [] }] });
+    expect(hasDemoData(own)).toBe(false);
+    const mixed = structuredClone(buildDemoBase());
+    mixed.experiences.push(own.experiences[0]);
+    expect(hasDemoData(mixed)).toBe(true);
+    const clean = stripDemoData(mixed);
+    expect(clean.experiences.map((e) => e.company)).toEqual(["Mi empresa"]);
+    expect(clean.personal.email).toBe("");
+    expect(clean.personal.links).toEqual([]);
+    expect(hasDemoData(clean)).toBe(false);
+  });
+});
+
+describe("tus datos personales al importar", () => {
+  const text = "Ana Pérez\nana@mail.com\n+54 9 11 4444 5555\nQA\n";
+  const draft = () => buildDraft(ExtractedCvSchema.parse({ headline: "QA", summary: "", location: "" }), extractContact(text, "Ana Pérez"), text);
+  it("reemplaza los datos de ejemplo cuando lo pides", () => {
+    const merged = mergeImport(buildDemoBase(), draft(), new Set(), { replacePersonal: true });
+    expect(merged.personal.email).toBe("ana@mail.com");
+    expect(merged.personal.fullName).toBe("Ana Pérez");
+  });
+  it("sin pedirlo, no pisa lo que ya había", () => {
+    const merged = mergeImport(buildDemoBase(), draft(), new Set());
+    expect(merged.personal.email).toBe("alex.rivera.qa@example.com");
+  });
+});

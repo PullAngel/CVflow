@@ -297,3 +297,62 @@ input:focus, textarea:focus, select:focus { box-shadow: 0 0 0 3px var(--accent-s
   *, *::before, *::after { animation: none !important; transition: none !important; }
   .spinner { animation: spin 2s linear infinite !important; }
 }
+
+/* Flecha de volver: pequeña, translúcida, arriba a la izquierda; el gesto del
+   sistema no puede volver dentro de la app, así que va a la vista. */
+.back-btn {
+  position: fixed; z-index: 15;
+  top: calc(8px + env(safe-area-inset-top)); left: calc(8px + env(safe-area-inset-left));
+  width: 40px; height: 40px; display: grid; place-items: center; padding: 0;
+  color: var(--text); background: color-mix(in srgb, var(--surface) 88%, transparent);
+  border: 1px solid var(--border); border-radius: 50%; cursor: pointer;
+  backdrop-filter: blur(6px); box-shadow: 0 1px 4px rgb(0 0 0 / .12);
+}
+.back-btn svg { width: 20px; height: 20px; }
+.back-btn:hover { background: var(--surface-2); }
+.back-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.shell-main.has-back { padding-top: 56px; }
+@media (min-width: 900px) {
+  /* En escritorio la barra lateral ocupa la izquierda: la flecha va junto al contenido. */
+  .back-btn { left: calc(224px + 12px); }
+  .shell-main.has-back { padding-top: 56px; }
+}
+
+.subtabs { margin-bottom: 12px; flex-wrap: wrap; }
+
+/* ---------------------------- Pantalla de saludo --------------------------- */
+.splash {
+  position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; align-content: center;
+  background: #0e1013; color: #f7f5f0; cursor: pointer; outline: none; padding: 24px;
+  opacity: 1; transition: opacity .45s ease;
+}
+.splash.splash-out { opacity: 0; pointer-events: none; transition-delay: .35s; }
+.splash-stack { display: flex; flex-direction: column; align-items: center; gap: 22px; text-align: center; }
+.splash-word { margin: 0; display: flex; gap: .18em; font-size: 1.9rem; font-weight: 700; letter-spacing: .28em; padding-left: .28em; }
+.splash-word span { opacity: 0; transform: translateY(8px); animation: splash-rise .5s ease forwards; }
+.splash-logo { opacity: 0; transform: scale(.6); animation: splash-pop .6s cubic-bezier(.2, .9, .3, 1.2) .15s forwards; border-radius: 20px; box-shadow: 0 8px 30px rgb(76 194 169 / .25); }
+.splash-lines { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; font-size: 1.05rem; color: #d8d6cf; max-width: 36ch; }
+.splash-lines li { opacity: 0; transform: translateY(10px); animation: splash-rise .55s ease forwards; }
+.splash-skip { position: absolute; bottom: calc(22px + env(safe-area-inset-bottom)); margin: 0; font-size: .78rem; color: #8a8a84; opacity: 0; animation: splash-fade .6s ease 1.6s forwards; }
+
+/* Al cerrar: las líneas y la palabra se pliegan hacia el logo, que rebota. */
+.splash-out .splash-word span { animation: splash-fold .45s ease forwards; animation-delay: 0s !important; }
+.splash-out .splash-lines li { animation: splash-fold .45s ease forwards; animation-delay: 0s !important; }
+.splash-out .splash-lines { gap: 0; transition: gap .45s ease; }
+.splash-out .splash-logo { animation: splash-bounce .75s cubic-bezier(.3, 1.6, .5, 1) .15s both; }
+.splash-out .splash-skip { animation: none; opacity: 0; }
+
+@keyframes splash-rise { to { opacity: 1; transform: none; } }
+@keyframes splash-fade { to { opacity: 1; } }
+@keyframes splash-pop { to { opacity: 1; transform: scale(1); } }
+@keyframes splash-fold { from { opacity: 1; transform: none; } to { opacity: 0; transform: translateY(-14px) scale(.6); } }
+@keyframes splash-bounce {
+  0% { opacity: 1; transform: scale(1); }
+  30% { opacity: 1; transform: scale(.78); }
+  60% { opacity: 1; transform: scale(1.18); }
+  80% { opacity: 1; transform: scale(.94); }
+  100% { opacity: 1; transform: scale(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .splash-word span, .splash-logo, .splash-lines li, .splash-skip { opacity: 1 !important; transform: none !important; }
+}

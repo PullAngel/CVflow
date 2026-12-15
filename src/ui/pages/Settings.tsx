@@ -1,4 +1,7 @@
 import { useEffect, useRef, useState } from "react";
+import { ask } from "../dialog";
+import { ClaudeEngineCard } from "../components/ClaudeEngine";
+import { YourDataCard } from "../components/YourData";
 import { useApp } from "../../state/store";
 import { Field } from "../components/shared";
 import { providers, getProvider, pickDefaultModel, connectionTestRequest } from "../../core/ai/providers";
@@ -84,7 +87,7 @@ export function SettingsPage() {
   };
 
   const onImportFile = async (file: File) => {
-    if (!confirm("Importar reemplazará tu experiencia, perfiles y versiones actuales por los del respaldo. ¿Continuar?")) return;
+    if (!(await ask("Importar reemplazará tu experiencia, perfiles y versiones actuales por los del respaldo. ¿Continuar?"))) return;
     const result = await importBackup(await file.text());
     setImportMsg(result.ok ? "✓ Respaldo importado correctamente." : result.error);
     if (result.ok) await init();
@@ -94,6 +97,7 @@ export function SettingsPage() {
     <div>
       <h1>Ajustes</h1>
 
+      {provider.meta.requiresKey ? (
       <div className="card">
         <h2>Proveedor de IA</h2>
         <label className="field"><span>Proveedor</span>
@@ -147,6 +151,10 @@ export function SettingsPage() {
         </div>
       </div>
 
+      ) : (
+        <ClaudeEngineCard />
+      )}
+
       <div className="card">
         <h2>Revisión de cambios</h2>
         <label className="row" style={{ cursor: "pointer" }}>
@@ -170,7 +178,7 @@ export function SettingsPage() {
         {settings.demoLoaded ? (
           <>
             <p className="muted small">El perfil ficticio “Alex Rivera” está cargado. Eliminarlo borra la experiencia, los perfiles y las versiones demo (tu API key se conserva).</p>
-            <button className="btn danger" onClick={() => { if (confirm("¿Eliminar los datos demo y comenzar desde cero?")) void removeDemo(); }}>
+            <button className="btn danger" onClick={() => { void ask("¿Eliminar los datos demo y comenzar desde cero?").then((ok) => { if (ok) void removeDemo(); }); }}>
               Eliminar datos demo
             </button>
           </>
@@ -188,11 +196,13 @@ export function SettingsPage() {
         )}
       </div>
 
+      <YourDataCard />
+
       <div className="card">
         <h2>Respaldos</h2>
         <p className="muted small">Exporta toda tu información (base, perfiles y versiones) como un archivo JSON. Las API keys nunca se incluyen.</p>
         <div className="row">
-          <button className="btn" onClick={downloadBackup}>Exportar respaldo</button>
+          <button className="btn" onClick={() => void downloadBackup().catch((e: Error) => setImportMsg(e.message))}>Exportar respaldo</button>
           <button className="btn" onClick={() => fileRef.current?.click()}>Importar respaldo</button>
           <input ref={fileRef} type="file" accept="application/json" hidden
             onChange={(e) => { const f = e.target.files?.[0]; if (f) onImportFile(f); e.target.value = ""; }} />
@@ -206,7 +216,7 @@ export function SettingsPage() {
           Todo se almacena localmente en tu dispositivo (IndexedDB). No existe servidor de CVFlow.
           Al usar la IA solo se envía el contexto mínimo: nunca tu nombre, teléfono, email, expectativa salarial ni notas privadas.
         </p>
-        <button className="btn danger" onClick={() => { if (confirm("Esto borra TODA la información de la app en este dispositivo, incluida tu API key. ¿Continuar?")) void wipeEverything(); }}>
+        <button className="btn danger" onClick={() => { void ask("Esto borra TODA la información de CVFlow: tu CV, perfiles, postulaciones y versiones, en este dispositivo y en tu copia en la cuenta si la hay. No se puede deshacer. ¿Continuar?").then((ok) => { if (ok) void wipeEverything(); }); }}>
           Borrar todos los datos
         </button>
       </div>

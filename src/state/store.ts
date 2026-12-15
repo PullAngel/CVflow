@@ -14,16 +14,20 @@ import {
   id, JobPostingSchema, ProfessionalBaseSchema, SettingsSchema,
   type ChangeProposal, type CompanionDocs, type JobPosting,
   type Profile, type ProfessionalBase, type ResumeSnapshot, type Settings,
-  type TailorSession, type TailorStep, type Version, type ApplicationKit,
+  type TailorSession, type TailorStep, type Version, type ApplicationKit, type Application,
 } from "../core/domain/model";
 import { AIProviderError } from "../core/ai/AIProvider";
 import * as store from "../core/storage/db";
 import { buildItemCatalog, buildResume } from "../core/tailor/buildResume";
 import { applyProposals, withAutoAcceptance } from "../core/tailor/proposals";
 import { supportedKeywords } from "../core/tailor/evidence";
-import { analyzeJob, generateCompanionDocs, proposeChanges } from "../core/tailor/pipeline";
+import { analyzeJob, generateCompanionDocs, proposeChanges, searchJobs } from "../core/tailor/pipeline";
+import type { FoundJob } from "../core/search/reverseSearch";
+import { readFilters, type SearchFilters } from "../core/search/filters";
 import { buildDemoBase, buildDemoProfiles } from "../core/demo/demoData";
 import { defaultKit } from "../core/kit/answers";
+import { getAccountSync } from "../core/storage/accountHandle";
+import { isoDay, trackApplication, withCvCopy } from "../core/applications/applications";
 
 export type { TailorStep };
 
@@ -61,6 +65,7 @@ interface AppState {
   base: ProfessionalBase;
   profiles: Profile[];
   versions: Version[];
+  applications: Application[];
   settings: Settings;
   kit: ApplicationKit;
   selectedProfileId: string;
@@ -75,6 +80,23 @@ interface AppState {
   selectProfile(profileId: string): Promise<void>;
   setSettings(s: Settings): Promise<void>;
   setKit(kit: ApplicationKit): Promise<void>;
+  /** Create or update an application; returns it. */
+  saveApplication(a: Partial<Application> & { id?: string }): Promise<Application>;
+  removeApplication(applicationId: string): Promise<void>;
+  /** Note a job as "preparando" if it is not there yet; keeps the résumé copy of the current session. */
+  trackApplication(job: { company?: string; role?: string; url?: string; profileName?: string }): Promise<Application | undefined>;
+  /** Reverse search results; kept here so switching tabs does not repeat a costly search. */
+  search: { busy: boolean; error: string; jobs: FoundJob[]; at: number; hidden: number };
+  /** What the search is narrowed to; remembered between visits. */
+  searchFilters: SearchFilters;
+  setSearchFilters(patch: Partial<SearchFilters>): void;
+  /** A line the whole app shows, for things the person must know (storage, copies). */
+  notice: string;
+  setNotice(text: string): void;
+  runSearch(): Promise<void>;
+  cancelSearch(): void;
+  /** Start a tailoring from a found posting; the person pastes the full text next. */
+  adaptToFound(job: FoundJob): Promise<void>;
 
   loadDemo(): Promise<void>;
   removeDemo(): Promise<void>;
@@ -101,6 +123,14 @@ interface AppState {
   updateSessionContact(contact: string): void;
 }
 
+const FILTERS_KEY = "cvflow-filtros";
+const loadFilters = (): SearchFilters => {
+  try { return readFilters(JSON.parse(localStorage.getItem(FILTERS_KEY) ?? "null")); } catch { return readFilters(null); }
+};
+const saveFilters = (f: SearchFilters) => {
+  try { localStorage.setItem(FILTERS_KEY, JSON.stringify(f)); } catch { /* remembering is a courtesy */ }
+};
+
 export const useApp = create<AppState>()(immer((set, get) => {
   /**
    * In-flight request handle. Kept outside the store because an
@@ -108,6 +138,7 @@ export const useApp = create<AppState>()(immer((set, get) => {
    * state would break Immer's structural sharing and the session snapshot.
    */
   let inFlight: AbortController | null = null;
+  let searchInFlight: AbortController | null = null;
   /**
    * Whether the current abort came from the user pressing "Cancelar".
    * This cannot be inferred from `signal.aborted`: the request deadline
@@ -147,16 +178,26 @@ export const useApp = create<AppState>()(immer((set, get) => {
     base: ProfessionalBaseSchema.parse({}),
     profiles: [],
     versions: [],
+    applications: [],
     settings: SettingsSchema.parse({}),
     kit: defaultKit(),
+    search: { busy: false, error: "", jobs: [], at: 0, hidden: 0 },
+    searchFilters: loadFilters(),
+    setSearchFilters(patch) {
+      const next = readFilters({ ...get().searchFilters, ...patch });
+      saveFilters(next);
+      set((s) => { s.searchFilters = next; });
+    },
+    notice: "",
+    setNotice(text) { set((s) => { s.notice = text; }); },
     selectedProfileId: "",
     session: emptySession(),
     sessionRestored: false,
 
     async init() {
-      const [base, profiles, versions, settings, saved, kit] = await Promise.all([
+      const [base, profiles, versions, settings, saved, kit, applications] = await Promise.all([
         store.loadBase(), store.listProfiles(), store.listVersions(),
-        store.loadSettings(), store.loadSession(), store.loadKit(),
+        store.loadSettings(), store.loadSession(), store.loadKit(), store.loadApplications(),
       ]);
       // Preselect the profile the user last tailored with; fall back to the
       // first one so a fresh install still lands somewhere sensible.
@@ -170,6 +211,7 @@ export const useApp = create<AppState>()(immer((set, get) => {
         s.base = base;
         s.profiles = profiles;
         s.versions = versions;
+        s.applications = applications;
         s.settings = settings;
         if (kit.answers.length) s.kit = kit;
         s.selectedProfileId = restorable && saved!.profileId ? saved!.profileId : remembered;
@@ -222,6 +264,40 @@ export const useApp = create<AppState>()(immer((set, get) => {
       await store.saveKit(kit);
     },
 
+    async runSearch() {
+      const { base, profiles, kit, settings } = get();
+      const controller = new AbortController();
+      searchInFlight = controller;
+      userCancelled = false;
+      set((s) => { s.search.busy = true; s.search.error = ""; });
+      try {
+        const { jobs, hidden } = await searchJobs(base, profiles, kit.preferences, settings, get().searchFilters, controller.signal);
+        set((s) => { s.search = { busy: false, error: "", jobs, at: Date.now(), hidden }; });
+      } catch (e) {
+        const error = await aiFail(e);
+        set((s) => { s.search.busy = false; s.search.error = error; });
+      } finally {
+        if (searchInFlight === controller) searchInFlight = null;
+      }
+    },
+
+    cancelSearch() {
+      userCancelled = true;
+      searchInFlight?.abort();
+    },
+
+    async adaptToFound(job) {
+      if (get().session.step !== "input") await get().resetSession();
+      await get().selectProfile(job.bestProfileId);
+      get().updateSessionJob({
+        rawText: [job.title, job.company, job.summary].filter(Boolean).join("\n"),
+        company: job.company,
+        url: job.url,
+      });
+      // Adapting it is the first step of applying: note it as "preparando".
+      await get().trackApplication({ company: job.company, role: job.title, url: job.url, profileName: job.bestProfileName });
+    },
+
     async loadDemo() {
       await store.saveBase(buildDemoBase());
       for (const p of buildDemoProfiles()) await store.saveProfile(p);
@@ -245,6 +321,7 @@ export const useApp = create<AppState>()(immer((set, get) => {
         s.base = ProfessionalBaseSchema.parse({});
         s.profiles = [];
         s.versions = [];
+        s.applications = [];
         s.settings = settings;
         s.kit = defaultKit();
         s.selectedProfileId = "";
@@ -446,7 +523,53 @@ export const useApp = create<AppState>()(immer((set, get) => {
       await store.saveVersion(version);
       const versions = await store.listVersions();
       set((s) => { s.versions = versions; s.session.versionId = version.id; });
+      // The application for this posting keeps its own copy of what was exported.
+      const job = { company: session.job.company, role: session.analysis?.roleTitle || session.job.reading?.title || "", url: session.job.url, profileName: profile.name };
+      const { items, application } = trackApplication(get().applications, job, Date.now());
+      if (application) {
+        const list = items.map((a) => (a.id === application.id ? withCvCopy({ ...a, profileName: profile.name }, session.finalSnapshot!, version.id, Date.now()) : a));
+        await store.saveApplications(list);
+        set((s) => { s.applications = list; });
+      }
       return version.id;
+    },
+
+    async saveApplication(patch) {
+      const now = Date.now();
+      const current = get().applications;
+      const existing = patch.id ? current.find((a) => a.id === patch.id) : undefined;
+      const base: Application = existing ?? {
+        id: patch.id ?? id(), company: "", role: "", url: "", status: "preparando", sentDate: "", notes: "", contact: "",
+        profileName: "", nextStep: "", nextDate: "", createdAt: now, updatedAt: now, versionId: "", cvCopy: null, cvCopyAt: 0,
+      };
+      const merged: Application = { ...base, ...patch, id: base.id, createdAt: base.createdAt, updatedAt: now };
+      // Sending it sets its date once; going back to "preparando" keeps it.
+      if (merged.status !== "preparando" && !merged.sentDate) merged.sentDate = isoDay(now);
+      const items = existing ? current.map((a) => (a.id === merged.id ? merged : a)) : [merged, ...current];
+      await store.saveApplications(items);
+      set((st) => { st.applications = items; });
+      return merged;
+    },
+
+    async removeApplication(applicationId) {
+      const items = get().applications.filter((a) => a.id !== applicationId);
+      await store.saveApplications(items);
+      set((st) => { st.applications = items; });
+    },
+
+    async trackApplication(job) {
+      const now = Date.now();
+      const { items, application, created } = trackApplication(get().applications, job, now);
+      if (!application) return undefined;
+      // The résumé being worked on is copied the first time and refreshed when it changes.
+      const snapshot = get().session.finalSnapshot;
+      const next = snapshot ? withCvCopy(application, snapshot, get().session.versionId || application.versionId, now) : application;
+      const changed = created || (snapshot !== null && JSON.stringify(application.cvCopy) !== JSON.stringify(snapshot));
+      if (!changed) return application;
+      const list = items.map((a) => (a.id === next.id ? next : a));
+      await store.saveApplications(list);
+      set((st) => { st.applications = list; });
+      return next;
     },
 
     async markSent(versionId, contact) {
@@ -496,19 +619,26 @@ export const useApp = create<AppState>()(immer((set, get) => {
     },
 
     async wipeEverything() {
-      await store.wipeAllData();
-      const settings = SettingsSchema.parse({});
-      await store.saveSettings(settings);
-      set((s) => {
-        s.base = ProfessionalBaseSchema.parse({});
-        s.profiles = [];
-        s.versions = [];
-        s.settings = settings;
-        s.kit = defaultKit();
-        s.selectedProfileId = "";
-        s.session = emptySession();
-        s.sessionRestored = false;
-      });
+      const local = async () => {
+        await store.wipeAllData();
+        const settings = SettingsSchema.parse({});
+        await store.saveSettings(settings);
+        set((s) => {
+          s.base = ProfessionalBaseSchema.parse({});
+          s.profiles = [];
+          s.versions = [];
+          s.applications = [];
+          s.settings = settings;
+          s.kit = defaultKit();
+          s.selectedProfileId = "";
+          s.session = emptySession();
+          s.sessionRestored = false;
+        });
+      };
+      // With an account copy, it goes too: otherwise it would bring everything back.
+      const account = getAccountSync();
+      if (account) await account.wipeAll(local);
+      else await local();
     },
   };
 }));

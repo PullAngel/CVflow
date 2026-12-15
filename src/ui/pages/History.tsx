@@ -1,11 +1,27 @@
 import { useState } from "react";
+import { ask } from "../dialog";
 import { useApp } from "../../state/store";
 import { Modal, PaperPreview } from "../components/shared";
 import { toPlainText } from "../../core/export";
 import { diffLines } from "../../core/tailor/diff";
+import { ApplicationsView } from "../components/Applications";
 import type { Version } from "../../core/domain/model";
 
 export function HistoryPage(props: { onRestore: () => void }) {
+  const [part, setPart] = useState<"postulaciones" | "versiones">("postulaciones");
+  return (
+    <div>
+      <h1>Historial</h1>
+      <div className="row subtabs" role="tablist">
+        <button role="tab" aria-selected={part === "postulaciones"} className={`btn ${part === "postulaciones" ? "primary" : ""}`} onClick={() => setPart("postulaciones")}>Postulaciones</button>
+        <button role="tab" aria-selected={part === "versiones"} className={`btn ${part === "versiones" ? "primary" : ""}`} onClick={() => setPart("versiones")}>Versiones del CV</button>
+      </div>
+      {part === "postulaciones" ? <ApplicationsView /> : <VersionsView onRestore={props.onRestore} />}
+    </div>
+  );
+}
+
+function VersionsView(props: { onRestore: () => void }) {
   const versions = useApp((s) => s.versions);
   const deleteVersion = useApp((s) => s.deleteVersion);
   const restoreVersion = useApp((s) => s.restoreVersion);
@@ -21,7 +37,7 @@ export function HistoryPage(props: { onRestore: () => void }) {
 
   return (
     <div>
-      <h1>Historial de versiones</h1>
+      <h2>Versiones del CV</h2>
       <p className="muted small">
         Cada generación queda guardada como una versión independiente.
         {compareA ? " Selecciona una segunda versión para compararlas." : " Toca “Comparar” en dos versiones para ver sus diferencias."}
@@ -50,7 +66,7 @@ export function HistoryPage(props: { onRestore: () => void }) {
               {compareA?.id === v.id ? "Seleccionada" : "Comparar"}
             </button>
             <button className="btn" onClick={() => { restoreVersion(v); props.onRestore(); }}>Restaurar</button>
-            <button className="btn ghost danger" onClick={() => { if (confirm("¿Eliminar esta versión?")) void deleteVersion(v.id); }}>Eliminar</button>
+            <button className="btn ghost danger" onClick={() => { void ask("¿Eliminar esta versión?").then((ok) => { if (ok) void deleteVersion(v.id); }); }}>Eliminar</button>
           </div>
         </div>
       ))}

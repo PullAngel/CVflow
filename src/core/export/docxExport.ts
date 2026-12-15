@@ -1,4 +1,5 @@
 /** DOCX exporter — ATS-safe single column, clean core properties. Lazy-loaded. */
+import { saveFile } from "./save";
 import type { ResumeSnapshot } from "../domain/model";
 import { contactText, inlineLines } from "./format";
 
@@ -40,11 +41,5 @@ export async function toDocx(s: ResumeSnapshot, filename: string): Promise<void>
     sections: [{ children }],
   });
 
-  const blob = await Packer.toBlob(doc);
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = filename;
-  a.click();
-  URL.revokeObjectURL(url);
+  await saveFile(filename, await Packer.toBlob(doc));
 }

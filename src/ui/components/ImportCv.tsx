@@ -8,7 +8,9 @@ import {
   type CandidateSection, type ImportDraft,
 } from "../../core/import/cvImport";
 import { extractCv } from "../../core/tailor/pipeline";
+import { isAIReady } from "../../core/ai/providers";
 import { id, ProfileSchema } from "../../core/domain/model";
+import { hasDemoData, stripDemoData } from "../../core/demo/demoData";
 
 const SECTION_LABEL: Record<CandidateSection, string> = {
   experiences: "Experiencia", projects: "Proyectos", education: "Educación", courses: "Cursos",
@@ -37,9 +39,14 @@ export function ImportCv({ onClose, onImported, onOpenSettings }: {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const request = useRef<AbortController | null>(null);
+  const demo = useApp((s) => hasDemoData(s.base));
+  const noEmail = useApp((s) => !s.base.personal.email);
+  // When the base is the demo or has no contact yet, the CV's own data is what the person expects.
+  const [removeDemo, setRemoveDemo] = useState(true);
+  const [usePersonal, setUsePersonal] = useState<boolean | null>(null);
+  const replacePersonal = usePersonal ?? (demo || noEmail);
 
-  const provider = settings.aiProviderId;
-  const aiReady = Boolean(settings.apiKeys[provider] && settings.favoriteModels[provider]);
+  const aiReady = isAIReady(settings);
   const fullName = name ?? guessName(text);
 
   const close = () => { request.current?.abort(); onClose(); };
@@ -76,8 +83,9 @@ export function ImportCv({ onClose, onImported, onOpenSettings }: {
 
   const save = async () => {
     if (!draft) return;
-    const { base, profiles, setBase, saveProfile } = useApp.getState();
-    await setBase(mergeImport(base, draft, ticked));
+    const { base: current, profiles, setBase, saveProfile } = useApp.getState();
+    const base = demo && removeDemo ? stripDemoData(current) : current;
+    await setBase(mergeImport(base, draft, ticked, { replacePersonal }));
     // A profile is the other thing needed to tailor; create one so the next
     // step is pasting a job posting.
     if (!profiles.length) {
@@ -135,6 +143,7 @@ export function ImportCv({ onClose, onImported, onOpenSettings }: {
           ) : busy ? (
             <>
               <div className="spinner" />
+              <p className="muted small">Claude está leyendo tu CV. Puede tardar hasta un minuto.</p>
               <button className="btn block" onClick={() => { request.current?.abort(); setBusy(false); }}>Cancelar</button>
             </>
           ) : (
@@ -151,7 +160,32 @@ export function ImportCv({ onClose, onImported, onOpenSettings }: {
             Desmarca lo que no quieras. Lo que no coincide con tu CV empieza desmarcado.
             Se agrega a lo que ya tengas, sin reemplazarlo.
           </p>
-          {draft.candidates.length === 0 && <p>No encontré puestos ni estudios en ese texto.</p>}
+          {draft.candidates.length === 0 && (
+            <div className="warning" role="alert">
+              <p style={{ margin: 0 }}>Claude no devolvió puestos ni estudios esta vez. Suele resolverse leyéndolo de nuevo.</p>
+              <button className="btn" style={{ marginTop: 8 }} onClick={() => { setDraft(null); void analyze(); }}>Leer de nuevo</button>
+            </div>
+          )}
+          {draft.candidates.length > 0 && (
+            <div className="card" style={{ margin: "8px 0" }}>
+              {demo && (
+                <label className="import-row">
+                  <input type="checkbox" checked={removeDemo} onChange={() => setRemoveDemo((v) => !v)} />
+                  <span>
+                    <b>Quitar los datos de ejemplo</b>
+                    <span className="import-detail muted small">Borra la experiencia y el contacto de Alex Rivera que trae la demo. Tus perfiles quedan.</span>
+                  </span>
+                </label>
+              )}
+              <label className="import-row">
+                <input type="checkbox" checked={replacePersonal} onChange={() => setUsePersonal(!replacePersonal)} />
+                <span>
+                  <b>Usar mis datos personales de este CV</b>
+                  <span className="import-detail muted small">Reemplaza nombre, correo, teléfono, enlaces, titular y resumen. Tu nombre, teléfono, correo y enlaces se leen en tu dispositivo y no viajan a la IA.</span>
+                </span>
+              </label>
+            </div>
+          )}
           {(Object.keys(SECTION_LABEL) as CandidateSection[]).map((section) => {
             const found = draft.candidates.filter((c) => c.section === section);
             if (!found.length) return null;

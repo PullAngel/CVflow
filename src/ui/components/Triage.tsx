@@ -1,4 +1,5 @@
 import { useApp } from "../../state/store";
+import { ask } from "../dialog";
 import { Field, ListField, splitList } from "./shared";
 import { triage } from "../../core/triage/triage";
 import { id, type Preferences } from "../../core/domain/model";
@@ -126,9 +127,9 @@ export function SavedPostings() {
             <span className="row">
               <button className="btn" onClick={() => updateSessionJob({ rawText: p.rawText, company: p.company, url: p.url })}>Abrir</button>
               <button className="btn ghost" onClick={() => {
-                if (window.confirm("¿Borrar este aviso guardado?")) {
-                  void setKit({ ...kit, postings: kit.postings.filter((x) => x.id !== p.id) });
-                }
+                void ask("¿Borrar este aviso guardado?").then((ok) => {
+                  if (ok) void setKit({ ...kit, postings: kit.postings.filter((x) => x.id !== p.id) });
+                });
               }}>Borrar</button>
             </span>
           </div>

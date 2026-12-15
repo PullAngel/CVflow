@@ -28,12 +28,23 @@ export interface AIRequest {
   responseSchema?: ResponseSchema;
   temperature?: number;
   maxOutputTokens?: number;
+  /**
+   * How much brain the step needs. Providers with a single model ignore it;
+   * Claude maps "fast" to its light model and "deep" to its strong one.
+   */
+  effort?: "fast" | "deep";
+  /** Let the provider search the web. Only providers that can do it honour it. */
+  web?: boolean;
+  /** Pictures for the model to read; only providers that declare `images` take them. */
+  images?: Blob[];
   /** Lets the UI cancel an in-flight request the user no longer wants. */
   signal?: AbortSignal;
 }
 
 export interface AIResponse {
   text: string;
+  /** Pages the answer drew on, when the provider searched the web. */
+  sources?: { url: string; title: string }[];
 }
 
 /** A model as discovered from the provider's own API. Never hardcoded. */
@@ -57,6 +68,10 @@ export interface AIProviderMeta {
   capabilities: {
     /** Supports constrained decoding against a response schema. */
     structuredOutput: boolean;
+    /** Can search the web for a request that asks for it. */
+    webSearch: boolean;
+    /** Can read pictures sent with a request (a screenshot of a posting). */
+    images: boolean;
   };
 }
 

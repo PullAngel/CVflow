@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from "react";
+import { ask } from "../dialog";
 import { useApp } from "../../state/store";
 import { Field, ListField, Modal, splitList } from "../components/shared";
 import { ImportCv } from "../components/ImportCv";
@@ -293,7 +294,7 @@ function ExperienceSection({ onAdded }: { onAdded: (itemIds: string[], label: st
                   <b>{e.role} — {e.company}</b>
                   <div className="row">
                     <button className="btn ghost" onClick={() => setEditingId(e.id)}>Editar</button>
-                    <button className="btn ghost danger" onClick={() => { if (confirm(`¿Eliminar la experiencia «${e.role} — ${e.company}»?`)) void setBase({ ...base, experiences: base.experiences.filter((x) => x.id !== e.id) }); }}>Eliminar</button>
+                    <button className="btn ghost danger" onClick={() => { void ask(`¿Eliminar la experiencia «${e.role} — ${e.company}»?`).then((ok) => { if (ok) void setBase({ ...base, experiences: base.experiences.filter((x) => x.id !== e.id) }); }); }}>Eliminar</button>
                   </div>
                 </div>
                 <div className="muted small">{e.startDate} – {e.endDate ?? "actual"}</div>
@@ -375,7 +376,7 @@ function SimpleListSection<T extends { id: string }>(props: {
                 <div>{props.render(item)}</div>
                 <span className="row">
                   <button className="btn ghost" onClick={() => { setEditingId(item.id); setAdding(false); }}>Editar</button>
-                  <button className="btn ghost danger" aria-label="Eliminar" onClick={() => { if (confirm("¿Eliminar este elemento de tu experiencia?")) props.onDelete(item.id); }}>✕</button>
+                  <button className="btn ghost danger" aria-label="Eliminar" onClick={() => { void ask("¿Eliminar este elemento de tu experiencia?").then((ok) => { if (ok) props.onDelete(item.id); }); }}>✕</button>
                 </span>
               </div>
             )}

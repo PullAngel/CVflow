@@ -179,7 +179,7 @@ export const geminiProvider: AIProvider = {
     label: "Google Gemini",
     keyHelpUrl: "https://aistudio.google.com/apikey",
     requiresKey: true,
-    capabilities: { structuredOutput: true },
+    capabilities: { structuredOutput: true, webSearch: false, images: false },
   },
 
   async listModels(apiKey: string): Promise<AIModel[]> {

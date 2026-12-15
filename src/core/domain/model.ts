@@ -215,6 +215,18 @@ export const ProfileSchema = z.object({
 
 /* ------------------------------- Job posting ------------------------------ */
 
+/** What was read about a posting brought in by link or picture; tied to the start of its text. */
+export const OfferReadingSchema = z.object({
+  sig: z.string(),
+  postedAt: z.string().default(""),
+  status: z.enum(["open", "closed", "unknown"]).default("unknown"),
+  evidence: z.string().default(""),
+  asks: z.array(z.string()).default([]),
+  via: z.string().default(""),
+  /** The posting's own title, for when no analysis names the role. */
+  title: z.string().optional(),
+});
+
 export const JobPostingSchema = z.object({
   id: z.string(),
   rawText: z.string(),
@@ -222,6 +234,7 @@ export const JobPostingSchema = z.object({
   website: z.string().default(""),
   url: z.string().default(""),
   personalNotes: z.string().default(""),   // private — never sent to the AI
+  reading: OfferReadingSchema.nullable().optional(),
   createdAt: z.number(),
 });
 
@@ -395,6 +408,8 @@ export const SettingsSchema = z.object({
    * review absolutely everything by hand.
    */
   reviewAllProposals: z.boolean().default(false),
+  /** Claude only: use the strong model to propose CV changes, not just to search. */
+  deepTailor: z.boolean().default(false),
 });
 
 /* ------------------------------- Answer bank ------------------------------ */
@@ -436,6 +451,40 @@ export type Preferences = z.infer<typeof PreferencesSchema>;
 export type Answer = z.infer<typeof AnswerSchema>;
 export type ApplicationKit = z.infer<typeof ApplicationKitSchema>;
 
+/* ------------------------------- Applications ----------------------------- */
+
+export const ApplicationStatusSchema = z.enum(["preparando", "enviada", "entrevista", "oferta", "rechazada", "descartada"]);
+
+/**
+ * One job the person applied to, or is preparing to. It keeps its own copy of
+ * the résumé that was used, so deleting a saved version never loses it.
+ */
+export const ApplicationSchema = z.object({
+  id: z.string(),
+  company: z.string().default(""),
+  role: z.string().default(""),
+  url: z.string().default(""),
+  status: ApplicationStatusSchema.default("preparando"),
+  /** YYYY-MM-DD, empty until it is sent. */
+  sentDate: z.string().default(""),
+  notes: z.string().default(""),
+  contact: z.string().default(""),
+  profileName: z.string().default(""),
+  nextStep: z.string().default(""),
+  /** YYYY-MM-DD. */
+  nextDate: z.string().default(""),
+  createdAt: z.number(),
+  updatedAt: z.number(),
+  /** The saved version this application was exported as, if any. */
+  versionId: z.string().default(""),
+  /** The résumé used for this application, copied when it was exported. */
+  cvCopy: ResumeSnapshotSchema.nullable().default(null),
+  cvCopyAt: z.number().default(0),
+});
+export const ApplicationLogSchema = z.object({ items: z.array(ApplicationSchema).default([]) });
+export type ApplicationStatus = z.infer<typeof ApplicationStatusSchema>;
+export type Application = z.infer<typeof ApplicationSchema>;
+
 /* --------------------------------- Backup --------------------------------- */
 
 export const BackupSchema = z.object({
@@ -447,6 +496,8 @@ export const BackupSchema = z.object({
   versions: z.array(VersionSchema),
   /** Absent in backups made before the answer bank existed. */
   kit: ApplicationKitSchema.optional(),
+  /** Absent in backups made before the application log existed. */
+  applications: z.array(ApplicationSchema).optional(),
   settings: SettingsSchema.omit({ apiKeys: true }).partial().default({}),
 });
 

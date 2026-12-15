@@ -11,6 +11,7 @@
  */
 import type { ResumeSnapshot } from "../domain/model";
 import { contactText, inlineLines } from "./format";
+import { saveFile } from "./save";
 
 export async function toPdf(s: ResumeSnapshot, filename: string): Promise<void> {
   const pdfMakeModule = await import("pdfmake/build/pdfmake");
@@ -18,7 +19,8 @@ export async function toPdf(s: ResumeSnapshot, filename: string): Promise<void> 
   const pdfMake = (pdfMakeModule as any).default ?? pdfMakeModule;
   const fonts = (pdfFontsModule as any).default ?? pdfFontsModule;
   pdfMake.vfs = fonts.pdfMake?.vfs ?? fonts.vfs;
-  pdfMake.createPdf(pdfDefinition(s) as any).download(filename);
+  const bytes: Uint8Array = await new Promise((resolve) => pdfMake.createPdf(pdfDefinition(s) as any).getBuffer(resolve));
+  await saveFile(filename, new Blob([bytes as BlobPart], { type: "application/pdf" }));
 }
 
 /** Apart from the download so a test can render it and read it back. */

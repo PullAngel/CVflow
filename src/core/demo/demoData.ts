@@ -127,3 +127,35 @@ export function buildDemoProfiles(): Profile[] {
     }),
   ];
 }
+
+/* --------------------------- Telling the demo apart ------------------------ */
+
+const SECTIONS = ["experiences", "projects", "education", "courses", "certifications", "activities", "languages", "skills"] as const;
+const signatureOf = (item: Record<string, unknown>) =>
+  [item.role, item.company, item.name, item.degree, item.institution].filter(Boolean).join("|").toLowerCase();
+
+/** True while the base still carries the example person's data (alone or mixed with real data). */
+export function hasDemoData(base: ProfessionalBase): boolean {
+  const demo = buildDemoBase();
+  if (base.personal.email && base.personal.email === demo.personal.email) return true;
+  return SECTIONS.some((section) => {
+    const known = new Set((demo[section] as unknown as Record<string, unknown>[]).map(signatureOf));
+    return (base[section] as unknown as Record<string, unknown>[]).some((item) => known.has(signatureOf(item)));
+  });
+}
+
+/** Removes only what matches the example; everything the person wrote stays. */
+export function stripDemoData(base: ProfessionalBase): ProfessionalBase {
+  const demo = buildDemoBase();
+  const next = structuredClone(base);
+  for (const section of SECTIONS) {
+    const known = new Set((demo[section] as unknown as Record<string, unknown>[]).map(signatureOf));
+    (next[section] as unknown as Record<string, unknown>[]) =
+      (next[section] as unknown as Record<string, unknown>[]).filter((item) => !known.has(signatureOf(item)));
+  }
+  const p = next.personal as Record<string, unknown>;
+  const d = demo.personal as Record<string, unknown>;
+  for (const field of ["fullName", "headline", "email", "phone", "location", "summary"]) if (p[field] === d[field]) p[field] = "";
+  next.personal.links = next.personal.links.filter((l) => !demo.personal.links.some((m) => m.url === l.url));
+  return next;
+}

@@ -11,7 +11,9 @@
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "build:artifact": "tsc --noEmit && vite build --config vite.artifact.config.ts",
+    "dev:artifact": "vite --config vite.artifact.config.ts"
   },
   "dependencies": {
     "dexie": "^4.0.10",

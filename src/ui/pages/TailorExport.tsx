@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useApp } from "../../state/store";
 import { Field } from "../components/shared";
 import { AnswerBankCopy } from "../components/AnswerBank";
+import { RegisterCard } from "../components/Applications";
 import {
   defaultFileBase, downloadMarkdown, downloadPlainText, sanitizeFileBase, toDocx, toPdf,
 } from "../../core/export";
@@ -31,13 +32,15 @@ export function ExportStep({ onBack }: { onBack: () => void }) {
    */
   const [customFileBase, setCustomFileBase] = useState<string | null>(null);
   const [exported, setExported] = useState("");
+  const [exportError, setExportError] = useState("");
   const contact = useApp((st) => st.session.contact);
   const setContact = useApp((st) => st.updateSessionContact);
   // Kept in the session so leaving this screen never records it twice; a CV
   // edited since then is a new version.
   const version = useApp((st) => st.versions.find((v) =>
     v.id === st.session.versionId && JSON.stringify(v.snapshot) === JSON.stringify(st.session.finalSnapshot)));
-  const sent = Boolean(version?.sentAt);
+  const jobUrl = useApp((st) => st.session.job.url);
+  const reading = useApp((st) => st.session.job.reading);
   const markSent = useApp((st) => st.markSent);
 
   if (!s || !profile) return null;
@@ -53,13 +56,18 @@ export function ExportStep({ onBack }: { onBack: () => void }) {
   };
 
   const exportAs = async (kind: "pdf" | "docx" | "md" | "txt") => {
-    await ensureVersion();
-    const base = sanitizeFileBase(fileBase);
-    if (kind === "pdf") await toPdf(s, `${base}.pdf`);
-    if (kind === "docx") await toDocx(s, `${base}.docx`);
-    if (kind === "md") downloadMarkdown(s, base);
-    if (kind === "txt") downloadPlainText(s, base);
-    setExported(kind.toUpperCase());
+    setExportError("");
+    try {
+      await ensureVersion();
+      const base = sanitizeFileBase(fileBase);
+      if (kind === "pdf") await toPdf(s, `${base}.pdf`);
+      if (kind === "docx") await toDocx(s, `${base}.docx`);
+      if (kind === "md") await downloadMarkdown(s, base);
+      if (kind === "txt") await downloadPlainText(s, base);
+      setExported(kind.toUpperCase());
+    } catch (e) {
+      setExportError(e instanceof Error ? e.message : "No pude exportar el archivo.");
+    }
   };
 
   return (
@@ -94,6 +102,7 @@ export function ExportStep({ onBack }: { onBack: () => void }) {
           <button className="btn" onClick={() => void exportAs("md")}>Markdown</button>
           <button className="btn" onClick={() => void exportAs("txt")}>Texto plano</button>
         </div>
+        {exportError && <p className="error" role="alert">{exportError}</p>}
         <p className="muted small" style={{ marginTop: 8 }} role="status">
           {exported
             ? `✓ ${exported} exportado · versión guardada en el historial.`
@@ -105,13 +114,10 @@ export function ExportStep({ onBack }: { onBack: () => void }) {
 
       <AnswerBankCopy profileId={profile.id} />
 
-      <div className="card">
-        <h2>Cuando la hayas enviado</h2>
-        <p className="muted small">CVflow no envía nada. Anótalo para saber a qué postulaste y a quién escribiste.</p>
-        {sent
-          ? <p role="status">✓ Anotada como enviada en el historial.</p>
-          : <button className="btn" onClick={() => void registerSent()}>Ya la envié</button>}
-      </div>
+      <RegisterCard
+        company={company} role={analysis?.roleTitle || reading?.title || ""} url={jobUrl} contact={contact} profileName={profile.name}
+        onSent={registerSent}
+      />
     </div>
   );
 }

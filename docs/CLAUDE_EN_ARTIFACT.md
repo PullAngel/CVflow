@@ -1,36 +1,64 @@
-# Idea: correr CVFlow como artefacto de Claude, sin API key
+# CVFlow como artefacto de Claude (sin API key)
 
-Propuesta sin construir ni probar. Está para evaluarla.
+Estado: **construido y probado con un Claude simulado; sin probar en el Claude real.**
+Rama `artifact`. Se compila con `npm run build:artifact` y sale en `dist-artifact/`.
 
-## Qué daría
+## Qué es
 
-Una página publicada en claude.ai puede preguntarle a Claude con la capacidad
-`sample`: sin API key, con el uso de la cuenta de quien la abre y con su permiso
-en la primera llamada. Quien no pueda usarla recibe `null` y la página tiene que
-seguir funcionando.
+La misma app (misma Base, mismos validadores, mismas 200+ pruebas) servida dentro de
+claude.ai. Claude es el motor, con el uso del plan de quien la abre. No hay clave.
 
-## Qué cambia respecto de la PWA
-
-| Hoy | En un artefacto |
+| Pieza | Dónde |
 |---|---|
-| Gemini por `fetch` con clave propia | Bloqueado: no hay llamadas a otros sitios. Se usa `sample` |
-| PWA instalable, sin conexión, "Compartir" en Android | No hay service workers ni parámetros en la dirección |
-| IndexedDB como único almacén | Funciona por navegador, pero puede faltar. Para datos duraderos está `db` |
-| Descarga directa de PDF y DOCX | Requiere la capacidad `downloads`; quien mira confirma, y fuera de la organización no está |
-| `confirm()` | Ignorado: hay que hacer los diálogos dentro de la página |
-| Varios archivos en `dist/` | Hasta 16 MiB; librerías solo desde los CDN permitidos o incluidas |
+| Adaptador de Claude (`sample` y el `complete()` antiguo) | `src/core/ai/providers/claude.ts` |
+| Qué modelo hace cada tarea, tabla visible en Ajustes | `src/core/ai/providers/claudeModels.ts` |
+| Búsqueda inversa de ofertas | `src/core/search/reverseSearch.ts`, pestaña **Buscar** |
+| Descargas (PDF, DOCX, respaldo) por el host | `src/core/export/save.ts`, `artifactSaver.ts` |
+| Almacenamiento: IndexedDB, memoria si lo rechaza, copia en `window.storage` si existe | `src/core/storage/memoryDb.ts`, `mirror.ts` |
+| Confirmaciones dentro de la página (el sandbox ignora `confirm()`) | `src/ui/dialog.tsx` |
+| Arranque propio del artefacto | `artifact/main.tsx`, `vite.artifact.config.ts` |
+| Claude simulado para probar en local | `artifact/harness.html` (`npm run dev:artifact`, puerto 5174) |
 
-## Cómo encajaría
+## Modelos: cuándo Haiku y cuándo Sonnet
 
-`src/core/ai/AIProvider.ts` ya aísla al proveedor. Haría falta un adaptador
-`ai/providers/claude.ts` sobre `sample`, y un build aparte para el artefacto. La
-PWA seguiría igual.
+Haiku por defecto. Sonnet solo en los momentos declarados en `MOMENTS`:
 
-## Preguntas para decidir
+- **Búsqueda inversa** (siempre Sonnet, con búsqueda web): juzga muchas páginas a la vez.
+- **Proponer cambios al CV**: Haiku; Sonnet si se activa en Ajustes.
 
-1. ¿Segunda versión además de la PWA, o reemplazo? Recomendación: además.
-2. ¿Dónde quedan los datos? `db` en `data/users/<id>/` es privado, pero deja de
-   ser "todo en tu dispositivo", uno de los principios del proyecto.
-3. ¿Quién lo usaría? Cada persona necesita cuenta de Claude.
-4. Prueba mínima antes de decidir: una página con un aviso, un botón que llama a
-   `sample` y la descarga de un PDF, abierta desde el teléfono.
+Se pide el modelo por nombre y el nivel (`quick`/`complex`) como respaldo. Los nombres están
+solo en `claudeModels.ts`, a pedido expreso: el resto del código pide un *esfuerzo*.
+
+## Búsqueda inversa
+
+1. De cada Perfil sale un enfoque: rol, 6 habilidades técnicas y nivel. Los Perfiles casi
+   iguales se buscan una sola vez.
+2. Sonnet busca en la web. **Sale solo eso**: no nombre, contacto, empresas ni estudios
+   (hay una prueba sobre el texto final del prompt).
+3. Solo se muestran avisos cuyo enlace devolvió la búsqueda; el resto se descarta.
+4. Cada aviso se compara con todos los Perfiles; "Adaptar" abre el que mejor encaja.
+5. La búsqueda no puede abrir páginas: trae un resumen. Se abre el enlace y se pega el
+   texto completo antes de adaptar, y la app lo avisa.
+
+## Lo que NO está verificado
+
+- Que `sample`, la búsqueda web y las descargas respondan así en el Claude real. Se probó
+  contra un simulado (`artifact/harness-claude.js`) hecho a partir del contrato 0.2.110.
+- Que el navegador de claude.ai deje abrir IndexedDB dentro del marco. Si no, la app
+  funciona en memoria y lo avisa.
+- Cuántas búsquedas rinde un plan Pro. La página no puede leer el saldo; solo cuenta sus
+  propias llamadas (Ajustes → Motor: Claude).
+- `window.storage` y `complete()` existen en otro entorno, no en el contrato que se
+  verificó; el adaptador los usa si están, sin depender de ellos.
+
+## Pendiente (no hecho)
+
+- Guardado duradero con la capacidad `db` (documento privado por persona). Requiere
+  probar tope por documento y `user`. Hoy los datos viven en el navegador y en respaldos.
+- Medir el consumo real de plan por tarea y ajustar `MOMENTS`.
+- Seguimiento de postulaciones enviadas (etapa 4 del plan).
+
+## Descartado
+
+La capacidad `artifact`: publica una versión nueva de la propia página; guardar ahí los
+datos de una persona los dejaría a la vista de quien abra el artefacto.

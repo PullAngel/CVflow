@@ -106,7 +106,8 @@ En el navegador del teléfono, en ese dominio. No hay servidor, cuenta ni sincro
 ## Documentación
 
 - [`CHANGELOG.md`](CHANGELOG.md) — qué cambió en cada versión.
-- [`docs/CLAUDE_EN_ARTIFACT.md`](docs/CLAUDE_EN_ARTIFACT.md) — idea en evaluación: usar Claude desde un artefacto, sin API key.
+- [`docs/CLAUDE_EN_ARTIFACT.md`](docs/CLAUDE_EN_ARTIFACT.md) — versión como artefacto de Claude, sin API key (rama `artifact`).
+- [`docs/SKILLS_MASTER_EN_ARTIFACTS.md`](docs/SKILLS_MASTER_EN_ARTIFACTS.md) — qué más se puede hacer con el repo de skills.
 - [`docs/SPECIFICATION.md`](docs/SPECIFICATION.md) — especificación funcional y técnica completa, sin ambigüedades: la referencia para cualquier equipo que construya o audite el proyecto.
 - [`docs/BLUEPRINT.md`](docs/BLUEPRINT.md) — diseño ideal objetivo (producto y arquitectura), independiente de lo ya construido: la línea base contra la que se audita hacia dónde evolucionar.
 - [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — arquitectura, decisiones técnicas y sus alternativas.

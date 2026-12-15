@@ -14,6 +14,8 @@ vi.mock("../storage/db", async () => {
     saveSettings: async () => {},
     loadKit: async () => ApplicationKitSchema.parse(kv.kit ?? {}),
     saveKit: async (kit: unknown) => { kv.kit = kit; },
+    loadApplications: async () => [],
+    saveApplications: async () => {},
   };
 });
 
