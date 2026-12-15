@@ -3,6 +3,7 @@ import { useApp } from "../../state/store";
 import { Field, Modal } from "./shared";
 import { docxToText } from "../../core/import/docxText";
 import { pdfToText } from "../../core/import/pdfText";
+import { photoFromCvFile } from "../photoImage";
 import {
   buildDraft, extractContact, guessName, looksScrambled, mergeImport, redactCvText,
   type CandidateSection, type ImportDraft,
@@ -44,6 +45,10 @@ export function ImportCv({ onClose, onImported, onOpenSettings }: {
   // When the base is the demo or has no contact yet, the CV's own data is what the person expects.
   const [removeDemo, setRemoveDemo] = useState(true);
   const [usePersonal, setUsePersonal] = useState<boolean | null>(null);
+  const [foundPhoto, setFoundPhoto] = useState<string | null>(null);
+  const hadPhoto = useApp((s) => Boolean(s.base.personal.photo));
+  const [usePhoto, setUsePhoto] = useState<boolean | null>(null);
+  const takePhoto = usePhoto ?? !hadPhoto;
   const replacePersonal = usePersonal ?? (demo || noEmail);
 
   const aiReady = isAIReady(settings);
@@ -59,6 +64,8 @@ export function ImportCv({ onClose, onImported, onOpenSettings }: {
         : name.endsWith(".docx") ? await docxToText(await file.arrayBuffer())
         : await file.text());
       setName(null);
+      setFoundPhoto(await photoFromCvFile(file));
+      setUsePhoto(null);
     } catch (e) {
       setError(e instanceof Error ? e.message : "No pude leer el archivo.");
     }
@@ -85,7 +92,7 @@ export function ImportCv({ onClose, onImported, onOpenSettings }: {
     if (!draft) return;
     const { base: current, profiles, setBase, saveProfile } = useApp.getState();
     const base = demo && removeDemo ? stripDemoData(current) : current;
-    await setBase(mergeImport(base, draft, ticked, { replacePersonal }));
+    await setBase(mergeImport(base, draft, ticked, { replacePersonal, photo: foundPhoto && takePhoto ? foundPhoto : undefined }));
     // A profile is the other thing needed to tailor; create one so the next
     // step is pasting a job posting.
     if (!profiles.length) {
@@ -185,6 +192,18 @@ export function ImportCv({ onClose, onImported, onOpenSettings }: {
                 </span>
               </label>
             </div>
+          )}
+          {foundPhoto && (
+            <label className="import-row">
+              <input type="checkbox" checked={takePhoto} onChange={() => setUsePhoto(!takePhoto)} />
+              <img src={foundPhoto} alt="Foto encontrada en tu CV" width={48} height={48} style={{ borderRadius: 6, objectFit: "cover" }} />
+              <span>
+                <b>Usar la foto de este CV</b>
+                <span className="import-detail muted small">
+                  {hadPhoto ? "Reemplaza la que ya tienes. " : ""}La encontré en el archivo, se queda en tu dispositivo y nunca se envía a la IA.
+                </span>
+              </span>
+            </label>
           )}
           {(Object.keys(SECTION_LABEL) as CandidateSection[]).map((section) => {
             const found = draft.candidates.filter((c) => c.section === section);

@@ -59,6 +59,7 @@ export function Modal(props: { title: string; onClose: () => void; children: Rea
 export function PaperPreview({ s }: { s: ResumeSnapshot }) {
   return (
     <div className="paper">
+      {s.photo && <img className="p-photo" src={s.photo} alt="" />}
       <h1>{s.fullName || "—"}</h1>
       {s.headline && <div className="p-head">{s.headline}</div>}
       {contactText(s) && <div className="p-head">{contactText(s)}</div>}

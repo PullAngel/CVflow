@@ -157,6 +157,7 @@ textarea { resize: vertical; min-height: 88px; }
   box-shadow: 0 10px 30px rgba(20, 33, 61, .10);
   font-size: .88rem; line-height: 1.45;
 }
+.paper .p-photo { float: right; width: 64px; height: 64px; object-fit: cover; margin: 0 0 6px 10px; border-radius: 4px; }
 .paper h1 { font-size: 1.6rem; font-weight: 700; margin-bottom: 0; color: var(--paper-ink); }
 .paper .p-head { color: var(--paper-muted); font-size: .82rem; margin-bottom: 2px; overflow-wrap: anywhere; }
 .paper h2 {
@@ -333,14 +334,15 @@ input:focus, textarea:focus, select:focus { box-shadow: 0 0 0 3px var(--accent-s
 .splash-logo { opacity: 0; transform: scale(.6); animation: splash-pop .6s cubic-bezier(.2, .9, .3, 1.2) .15s forwards; border-radius: 20px; box-shadow: 0 8px 30px rgb(76 194 169 / .25); }
 .splash-lines { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; font-size: 1.05rem; color: #d8d6cf; max-width: 36ch; }
 .splash-lines li { opacity: 0; transform: translateY(10px); animation: splash-rise .55s ease forwards; }
-.splash-skip { position: absolute; bottom: calc(22px + env(safe-area-inset-bottom)); margin: 0; font-size: .78rem; color: #8a8a84; opacity: 0; animation: splash-fade .6s ease 1.6s forwards; }
+.splash-close { position: absolute; top: calc(16px + env(safe-area-inset-top)); right: 16px; margin: 0; padding: 8px 14px; min-height: 40px; font-size: .82rem; color: #b8b8b0; background: rgb(255 255 255 / .07); border: 1px solid rgb(255 255 255 / .16); border-radius: 999px; cursor: pointer; opacity: 0; animation: splash-fade .5s ease .4s forwards; }
+.splash-close:hover, .splash-close:focus-visible { color: #fff; background: rgb(255 255 255 / .14); }
 
 /* Al cerrar: las líneas y la palabra se pliegan hacia el logo, que rebota. */
 .splash-out .splash-word span { animation: splash-fold .45s ease forwards; animation-delay: 0s !important; }
 .splash-out .splash-lines li { animation: splash-fold .45s ease forwards; animation-delay: 0s !important; }
 .splash-out .splash-lines { gap: 0; transition: gap .45s ease; }
 .splash-out .splash-logo { animation: splash-bounce .75s cubic-bezier(.3, 1.6, .5, 1) .15s both; }
-.splash-out .splash-skip { animation: none; opacity: 0; }
+.splash-out .splash-close { animation: none; opacity: 0; }
 
 @keyframes splash-rise { to { opacity: 1; transform: none; } }
 @keyframes splash-fade { to { opacity: 1; } }
@@ -354,5 +356,5 @@ input:focus, textarea:focus, select:focus { box-shadow: 0 0 0 3px var(--accent-s
   100% { opacity: 1; transform: scale(1); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .splash-word span, .splash-logo, .splash-lines li, .splash-skip { opacity: 1 !important; transform: none !important; }
+  .splash-word span, .splash-logo, .splash-lines li, .splash-close { opacity: 1 !important; transform: none !important; }
 }

@@ -12,12 +12,10 @@ import { HistoryPage } from "./ui/pages/History";
 import { SettingsPage } from "./ui/pages/Settings";
 import { SearchPage } from "./ui/pages/Search";
 import { getProvider } from "./core/ai/providers";
-import { markGreeted, shouldGreet } from "./core/greeting";
 import { Splash } from "./ui/components/Splash";
 
 import { backTarget, GROUPS, groupOf, groupTarget, pushTrail, subTabs, type GroupId, type Tab } from "./core/navigation";
 
-const safeStorage = (): Storage | undefined => { try { return localStorage; } catch { return undefined; } };
 const LAST_KEY = "cvflow-subtab";
 const readLast = (): Partial<Record<GroupId, Tab>> => {
   try { return JSON.parse(localStorage.getItem(LAST_KEY) ?? "{}") ?? {}; } catch { return {}; }
@@ -66,9 +64,8 @@ export default function App() {
   // The sub-tab last used inside each main tab, kept between visits.
   const [lastSub, setLastSub] = useState(readLast);
   // The welcome screen, once: the very first time this opens.
-  const [greet, setGreet] = useState(() => shouldGreet(safeStorage()));
-  const hasData = useApp((s) => s.profiles.length > 0 || s.base.experiences.length > 0);
-  const endGreeting = () => { markGreeted(safeStorage()); setGreet(false); };
+  const [greet, setGreet] = useState(true);
+  const endGreeting = () => setGreet(false);
   const [startImport, setStartImport] = useState(false);
   const notice = useApp((s) => s.notice);
   // The search tab needs an engine that can browse; others never see it.
@@ -93,10 +90,9 @@ export default function App() {
   }, [init]);
 
   // Someone who already has data here has seen CVFlow: no welcome, just mark it.
-  useEffect(() => { if (ready && hasData && greet) endGreeting(); }, [ready, hasData, greet]);
 
   // One splash element in one place, so it does not restart when loading finishes.
-  const splash = greet && !(ready && hasData) ? <Splash onDone={endGreeting} /> : null;
+  const splash = greet ? <Splash onDone={endGreeting} /> : null;
   if (!ready) return <>{null}{splash}</>;
 
   return (

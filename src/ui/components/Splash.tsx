@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { GREETING_LINES } from "../../core/greeting";
+import { GREETING_LINES, SPLASH_COLLAPSE_MS, SPLASH_MS } from "../../core/greeting";
 
 /** The app's mark: a page with its lines. Same drawing as the installed icon. */
 export function Logo({ size = 96 }: { size?: number }) {
@@ -15,19 +15,15 @@ export function Logo({ size = 96 }: { size?: number }) {
   );
 }
 
-// The whole thing lasts about 3.6 s: in, the four lines, then everything folds
-// into the logo, which bounces, and the screen goes away. A tap skips it.
-const COLLAPSE_AT = 2900;
-const END_AT = 3700;
 
-/** Shown once, over the app, the first time it opens. */
+/** Shown over the app every time it opens. A tap, Enter, Escape or the close button skips it. */
 export function Splash({ onDone }: { onDone: () => void }) {
   const [phase, setPhase] = useState<"in" | "out">("in");
   const reduced = typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 
   useEffect(() => {
-    const toOut = setTimeout(() => setPhase("out"), reduced ? 1800 : COLLAPSE_AT);
-    const done = setTimeout(onDone, reduced ? 2200 : END_AT);
+    const toOut = setTimeout(() => setPhase("out"), SPLASH_COLLAPSE_MS);
+    const done = setTimeout(onDone, SPLASH_MS);
     return () => { clearTimeout(toOut); clearTimeout(done); };
   }, [onDone, reduced]);
 
@@ -52,7 +48,8 @@ export function Splash({ onDone }: { onDone: () => void }) {
           {GREETING_LINES.map((line, i) => <li key={line} style={{ animationDelay: `${0.9 + i * 0.4}s` }}>{line}</li>)}
         </ul>
       </div>
-      <p className="splash-skip">Toca para empezar</p>
+      <button type="button" className="splash-close" aria-label="Cerrar la bienvenida"
+        onClick={(e) => { e.stopPropagation(); skip(); }}>Saltar ✕</button>
     </div>
   );
 }

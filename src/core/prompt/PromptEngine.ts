@@ -64,7 +64,7 @@ export function redactBase(base: ProfessionalBase) {
  * `generateCompanionDocs` substitutes locally after the response comes back.
  */
 export function redactSnapshot(s: ResumeSnapshot) {
-  const { fullName: _fullName, contactLine: _contactLine, links: _links, ...rest } = s;
+  const { fullName: _fullName, contactLine: _contactLine, links: _links, photo: _photo, ...rest } = s;
   return rest;
 }
 

@@ -2,6 +2,7 @@ import { useState, type ReactNode } from "react";
 import { ask } from "../dialog";
 import { useApp } from "../../state/store";
 import { Field, ListField, Modal, splitList } from "../components/shared";
+import { fileToPhoto } from "../photoImage";
 import { ImportCv } from "../components/ImportCv";
 import { Completeness } from "../components/Completeness";
 import { LimitsEditor } from "../components/Triage";
@@ -240,6 +241,33 @@ function parseLinks(text: string): ProfessionalBase["personal"]["links"] {
   }).filter((l) => l.url);
 }
 
+/** The photo for the CV: picked here, kept on the device, written only into the exported file. */
+function PhotoField({ photo, onChange }: { photo: string; onChange: (photo: string) => void }) {
+  const [error, setError] = useState("");
+  const pick = async (file: File | undefined) => {
+    if (!file) return;
+    setError("");
+    try { onChange(await fileToPhoto(file)); } catch (e) { setError(e instanceof Error ? e.message : "No pude usar esa imagen."); }
+  };
+  return (
+    <div className="field">
+      <span className="label">Foto para el CV (opcional)</span>
+      <div className="row" style={{ alignItems: "center", gap: 12 }}>
+        {photo
+          ? <img src={photo} alt="Tu foto" width={64} height={64} style={{ borderRadius: 8, objectFit: "cover" }} />
+          : <span className="muted small">Sin foto</span>}
+        <label className="btn">
+          {photo ? "Cambiar foto" : "Subir foto"}
+          <input type="file" accept="image/*" hidden onChange={(e) => { void pick(e.target.files?.[0]); e.target.value = ""; }} />
+        </label>
+        {photo && <button className="btn ghost" onClick={() => onChange("")}>Quitar</button>}
+      </div>
+      <p className="muted small">Se guarda en tu dispositivo y solo va dentro del archivo del CV. Nunca se envía a la IA. En cada perfil puedes elegir si la usa.</p>
+      {error && <p className="error small" role="alert">{error}</p>}
+    </div>
+  );
+}
+
 function PersonalSection() {
   const base = useApp((s) => s.base);
   const setBase = useApp((s) => s.setBase);
@@ -249,6 +277,7 @@ function PersonalSection() {
     <details className="section" open>
       <summary>Información personal</summary>
       <div className="inner">
+        <PhotoField photo={p.photo} onChange={(photo) => set({ photo })} />
         <Field label="Nombre completo" value={p.fullName} onChange={(v) => set({ fullName: v })} />
         <Field label="Titular profesional" value={p.headline} onChange={(v) => set({ headline: v })} placeholder="QA Engineer · Automatización · SQL" />
         <Field label="Email" value={p.email} onChange={(v) => set({ email: v })} />

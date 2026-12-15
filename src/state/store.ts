@@ -19,6 +19,7 @@ import {
 import { AIProviderError } from "../core/ai/AIProvider";
 import * as store from "../core/storage/db";
 import { buildItemCatalog, buildResume } from "../core/tailor/buildResume";
+import { isPhoto } from "../core/photo";
 import { applyProposals, withAutoAcceptance } from "../core/tailor/proposals";
 import { supportedKeywords } from "../core/tailor/evidence";
 import { analyzeJob, generateCompanionDocs, proposeChanges, searchJobs } from "../core/tailor/pipeline";
@@ -76,6 +77,8 @@ interface AppState {
   init(): Promise<void>;
   setBase(base: ProfessionalBase): Promise<void>;
   saveProfile(p: Profile): Promise<void>;
+  /** Use the Base photo in this profile's CV or not; also updates the CV under review. */
+  setProfilePhoto(profileId: string, on: boolean): Promise<void>;
   removeProfile(profileId: string): Promise<void>;
   selectProfile(profileId: string): Promise<void>;
   setSettings(s: Settings): Promise<void>;
@@ -234,6 +237,20 @@ export const useApp = create<AppState>()(immer((set, get) => {
       set((s) => {
         s.profiles = profiles;
         if (!s.selectedProfileId) s.selectedProfileId = p.id;
+      });
+    },
+
+    async setProfilePhoto(profileId, on) {
+      const profile = get().profiles.find((p) => p.id === profileId);
+      if (!profile) return;
+      await get().saveProfile({ ...profile, showPhoto: on, updatedAt: Date.now() });
+      set((s) => {
+        const photo = s.base.personal.photo;
+        for (const snap of [s.session.baseSnapshot, s.session.finalSnapshot]) {
+          if (!snap) continue;
+          if (on && isPhoto(photo)) snap.photo = photo;
+          else delete snap.photo;
+        }
       });
     },
 

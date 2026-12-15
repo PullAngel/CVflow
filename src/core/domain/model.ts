@@ -36,6 +36,8 @@ export const PersonalInfoSchema = z.object({
   location: z.string().default(""),
   summary: z.string().default(""),         // default professional summary (profiles may override)
   links: z.array(LinkSchema).default([]),
+  /** Small JPEG as a data URL. Stays on the device: only the exported CV carries it. */
+  photo: z.string().default(""),
 });
 
 export const AchievementSchema = z.object({
@@ -209,6 +211,8 @@ export const ProfileSchema = z.object({
   description: z.string().default(""),
   rules: ProfileRulesSchema.default({}),
   overrides: z.array(ItemOverrideSchema).default([]),
+  /** Put the Base photo in this profile's CV. Absent means yes. */
+  showPhoto: z.boolean().optional(),
   createdAt: z.number(),
   updatedAt: z.number(),
 });
@@ -315,6 +319,8 @@ export const ResumeSnapshotSchema = z.object({
   links: z.array(LinkSchema).default([]),
   sections: z.array(SnapshotSectionSchema),
   atsKeywords: z.array(z.string()).default([]), // for PDF metadata
+  /** Data URL of the photo, only when the profile asks for it. */
+  photo: z.string().optional(),
 });
 
 /* ------------------------------ Version history --------------------------- */

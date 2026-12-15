@@ -10,6 +10,7 @@ import {
   id, ProfessionalBaseSchema, type ProfessionalBase,
 } from "../domain/model";
 import { buildEvidence, unsupportedTerms, type Evidence } from "../tailor/evidence";
+import { isPhoto } from "../photo";
 
 /* --------------------------------- contact -------------------------------- */
 
@@ -252,7 +253,7 @@ const FILLABLE = ["group", "cefr", "certification", "status"] as const;
  */
 export function mergeImport(
   base: ProfessionalBase, draft: ImportDraft, selected: ReadonlySet<string>,
-  opts: { replacePersonal?: boolean } = {},
+  opts: { replacePersonal?: boolean; photo?: string } = {},
 ): ProfessionalBase {
   const next = structuredClone(base);
   const p = next.personal;
@@ -267,6 +268,7 @@ export function mergeImport(
     if (draft.summary) p.summary = draft.summary;
     if (draft.location) p.location = draft.location;
   }
+  if (opts.photo && isPhoto(opts.photo)) p.photo = opts.photo;
   p.fullName ||= draft.contact.fullName;
   p.email ||= draft.contact.email;
   p.phone ||= draft.contact.phone;

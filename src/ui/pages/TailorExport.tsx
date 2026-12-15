@@ -22,6 +22,8 @@ export function ExportStep({ onBack }: { onBack: () => void }) {
   const company = useApp((st) => st.session.job.company);
   const profile = useApp((st) => st.profiles.find((p) => p.id === st.selectedProfileId));
   const updateSessionJob = useApp((st) => st.updateSessionJob);
+  const hasPhoto = useApp((st) => Boolean(st.base.personal.photo));
+  const setProfilePhoto = useApp((st) => st.setProfilePhoto);
   const saveCurrentVersion = useApp((st) => st.saveCurrentVersion);
 
   /**
@@ -96,6 +98,12 @@ export function ExportStep({ onBack }: { onBack: () => void }) {
 
       <div className="card">
         <h2>Exportar CV</h2>
+        {hasPhoto && (
+          <label className="check" style={{ marginBottom: 10 }}>
+            <input type="checkbox" checked={Boolean(s.photo)} onChange={(e) => void setProfilePhoto(profile.id, e.target.checked)} />
+            <span>Incluir mi foto en el CV (PDF y DOCX) <span className="muted small">· se recuerda para el perfil «{profile.name}»</span></span>
+          </label>
+        )}
         <div className="row">
           <button className="btn primary" onClick={() => void exportAs("pdf")}>PDF</button>
           <button className="btn" onClick={() => void exportAs("docx")}>DOCX</button>

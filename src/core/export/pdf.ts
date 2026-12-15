@@ -10,7 +10,7 @@
  * on mid-range phones.
  */
 import type { ResumeSnapshot } from "../domain/model";
-import { contactText, inlineLines } from "./format";
+import { contactParts, groupedLines } from "./format";
 import { saveFile } from "./save";
 
 export async function toPdf(s: ResumeSnapshot, filename: string): Promise<void> {
@@ -23,27 +23,49 @@ export async function toPdf(s: ResumeSnapshot, filename: string): Promise<void> 
   await saveFile(filename, new Blob([bytes as BlobPart], { type: "application/pdf" }));
 }
 
+const ACCENT = "#1f4e79";
+const RULE = "#c9d3df";
+const PAGE_WIDTH = 595 - 88; // A4 minus both margins
+const PHOTO = 64;
+
 /** Apart from the download so a test can render it and read it back. */
 export function pdfDefinition(s: ResumeSnapshot) {
   const content: any[] = [];
 
-  content.push({ text: s.fullName, style: "name" });
-  if (s.headline) content.push({ text: s.headline, style: "headline" });
-  const contact = contactText(s);
-  if (contact) content.push({ text: contact, style: "contact" });
+  // Header: name, headline and contact on the left; the photo, if any, on the right.
+  const contact = contactParts(s).flatMap((part, i) => [
+    ...(i ? [{ text: "  ·  " }] : []),
+    part.url ? { text: part.text, link: part.url, color: ACCENT } : { text: part.text },
+  ]);
+  const heading: any[] = [{ text: s.fullName, style: "name" }];
+  if (s.headline) heading.push({ text: s.headline, style: "headline" });
+  if (contact.length) heading.push({ text: contact, style: "contact" });
+  content.push(s.photo
+    ? { columns: [{ stack: heading, width: "*" }, { image: s.photo, width: PHOTO, height: PHOTO, margin: [10, 0, 0, 0] }], columnGap: 6 }
+    : { stack: heading });
 
   for (const sec of s.sections) {
-    content.push({ text: sec.title, style: "sectionTitle" });
-    for (const line of inlineLines(sec, " · ")) content.push({ text: line, style: "body" });
-    for (const item of sec.items) {
-      if (item.title) content.push({ text: item.title, style: "itemTitle" });
-      if (item.subtitle) content.push({ text: item.subtitle, style: "itemSubtitle" });
-      if (item.body) content.push({ text: item.body, style: "body" });
-      if (item.bullets.length) {
-        content.push({ ul: item.bullets.filter((b) => b.trim()), style: "body", margin: [8, 1, 0, 2] });
-      }
-      if (item.meta) content.push({ text: item.meta, style: "meta" });
-    }
+    const rows = groupedLines(sec, " · ").map((r) => ({
+      text: r.label ? [{ text: `${r.label}: `, bold: true }, { text: r.text }] : r.text,
+      style: "body",
+    }));
+    const items = sec.items.map((item) => {
+      const stack: any[] = [];
+      if (item.title) stack.push({ text: item.title, style: "itemTitle" });
+      if (item.subtitle) stack.push({ text: item.subtitle, style: "itemSubtitle" });
+      if (item.body) stack.push({ text: item.body, style: "body" });
+      if (item.bullets.some((b) => b.trim())) stack.push({ ul: item.bullets.filter((b) => b.trim()), style: "body", margin: [8, 1, 0, 2] });
+      if (item.meta) stack.push({ text: item.meta, style: "meta" });
+      return { stack, unbreakable: true, margin: [0, 5, 0, 0] };
+    });
+    // The title travels with whatever comes first under it: never a heading alone at the foot of a page.
+    const head = { stack: [
+      { text: sec.title, style: "sectionTitle" },
+      { canvas: [{ type: "line", x1: 0, y1: 0, x2: PAGE_WIDTH, y2: 0, lineWidth: 0.6, lineColor: RULE }], margin: [0, 0, 0, 3] },
+      ...rows,
+      ...(items[0] ? [items[0]] : []),
+    ], unbreakable: true };
+    content.push(head, ...items.slice(1));
   }
 
   return {
@@ -56,13 +78,13 @@ export function pdfDefinition(s: ResumeSnapshot) {
     },
     pageSize: "A4",
     pageMargins: [44, 40, 44, 40] as [number, number, number, number],
-    defaultStyle: { font: "Roboto", fontSize: 9.5, lineHeight: 1.25, color: "#1a1a1a" },
+    defaultStyle: { font: "Roboto", fontSize: 9.5, lineHeight: 1.28, color: "#1a1a1a" },
     styles: {
-      name: { fontSize: 19, bold: true, margin: [0, 0, 0, 1] },
-      headline: { fontSize: 10.5, color: "#444444", margin: [0, 0, 0, 2] },
-      contact: { fontSize: 8.5, color: "#555555", margin: [0, 0, 0, 6] },
-      sectionTitle: { fontSize: 11, bold: true, margin: [0, 10, 0, 3], color: "#111111" },
-      itemTitle: { fontSize: 10, bold: true, margin: [0, 5, 0, 0] },
+      name: { fontSize: 23, bold: true, color: "#101820", margin: [0, 0, 0, 2] },
+      headline: { fontSize: 11, color: ACCENT, margin: [0, 0, 0, 3] },
+      contact: { fontSize: 8.5, color: "#555555", margin: [0, 0, 0, 8] },
+      sectionTitle: { fontSize: 11, bold: true, color: ACCENT, characterSpacing: 0.3, margin: [0, 11, 0, 2] },
+      itemTitle: { fontSize: 10, bold: true },
       itemSubtitle: { fontSize: 8.5, color: "#555555", margin: [0, 0, 0, 2] },
       body: { margin: [0, 0, 0, 2] },
       meta: { fontSize: 8.5, color: "#555555", italics: true, margin: [0, 0, 0, 2] },
