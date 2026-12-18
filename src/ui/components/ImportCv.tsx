@@ -90,7 +90,8 @@ export function ImportCv({ onClose, onImported, onOpenSettings }: {
 
   const save = async () => {
     if (!draft) return;
-    const { base: current, profiles, setBase, saveProfile } = useApp.getState();
+    const { base: current, profiles, setBase, saveProfile, savePoint } = useApp.getState();
+    await savePoint("Antes de importar un CV");
     const base = demo && removeDemo ? stripDemoData(current) : current;
     await setBase(mergeImport(base, draft, ticked, { replacePersonal, photo: foundPhoto && takePhoto ? foundPhoto : undefined }));
     // A profile is the other thing needed to tailor; create one so the next

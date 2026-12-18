@@ -11,15 +11,16 @@
 import { create } from "zustand";
 import { immer } from "zustand/middleware/immer";
 import {
-  id, JobPostingSchema, ProfessionalBaseSchema, SettingsSchema,
+  id, JobPostingSchema, ProfessionalBaseSchema, RestorePointSchema, SettingsSchema,
   type ChangeProposal, type CompanionDocs, type JobPosting,
   type Profile, type ProfessionalBase, type ResumeSnapshot, type Settings,
-  type TailorSession, type TailorStep, type Version, type ApplicationKit, type Application,
+  type TailorSession, type TailorStep, type Version, type ApplicationKit, type Application, type RestorePoint,
 } from "../core/domain/model";
 import { AIProviderError } from "../core/ai/AIProvider";
 import * as store from "../core/storage/db";
 import { buildItemCatalog, buildResume } from "../core/tailor/buildResume";
 import { isPhoto } from "../core/photo";
+import { withPoint } from "../core/restore";
 import { applyProposals, withAutoAcceptance } from "../core/tailor/proposals";
 import { supportedKeywords } from "../core/tailor/evidence";
 import { analyzeJob, generateCompanionDocs, proposeChanges, searchJobs } from "../core/tailor/pipeline";
@@ -69,6 +70,8 @@ interface AppState {
   applications: Application[];
   settings: Settings;
   kit: ApplicationKit;
+  /** Copies of the Base and profiles kept before risky changes, newest first. */
+  restorePoints: RestorePoint[];
   selectedProfileId: string;
   session: SessionState;
   /** True when a restored session was picked up on startup. */
@@ -76,6 +79,11 @@ interface AppState {
 
   init(): Promise<void>;
   setBase(base: ProfessionalBase): Promise<void>;
+  /** Keep a copy of the Base and the profiles as they are now. */
+  savePoint(reason: string): Promise<void>;
+  /** Go back to a copy; what is there now is kept as a new point first. */
+  restoreFromPoint(pointId: string): Promise<void>;
+  deletePoint(pointId: string): Promise<void>;
   saveProfile(p: Profile): Promise<void>;
   /** Use the Base photo in this profile's CV or not; also updates the CV under review. */
   setProfilePhoto(profileId: string, on: boolean): Promise<void>;
@@ -184,6 +192,7 @@ export const useApp = create<AppState>()(immer((set, get) => {
     applications: [],
     settings: SettingsSchema.parse({}),
     kit: defaultKit(),
+    restorePoints: [],
     search: { busy: false, error: "", jobs: [], at: 0, hidden: 0 },
     searchFilters: loadFilters(),
     setSearchFilters(patch) {
@@ -202,6 +211,7 @@ export const useApp = create<AppState>()(immer((set, get) => {
         store.loadBase(), store.listProfiles(), store.listVersions(),
         store.loadSettings(), store.loadSession(), store.loadKit(), store.loadApplications(),
       ]);
+      const restorePoints = await store.loadRestorePoints();
       // Preselect the profile the user last tailored with; fall back to the
       // first one so a fresh install still lands somewhere sensible.
       const remembered = profiles.some((p) => p.id === settings.lastProfileId)
@@ -215,6 +225,7 @@ export const useApp = create<AppState>()(immer((set, get) => {
         s.profiles = profiles;
         s.versions = versions;
         s.applications = applications;
+        s.restorePoints = restorePoints;
         s.settings = settings;
         if (kit.answers.length) s.kit = kit;
         s.selectedProfileId = restorable && saved!.profileId ? saved!.profileId : remembered;
@@ -229,6 +240,40 @@ export const useApp = create<AppState>()(immer((set, get) => {
     async setBase(base) {
       await store.saveBase(base);
       set((s) => { s.base = { ...base, updatedAt: Date.now() }; });
+    },
+
+    async savePoint(reason) {
+      const { base, profiles } = get();
+      const points = withPoint(get().restorePoints, RestorePointSchema.parse({
+        id: id(), at: Date.now(), reason, base: structuredClone(base), profiles: structuredClone(profiles),
+      }));
+      await store.saveRestorePoints(points);
+      set((s) => { s.restorePoints = points; });
+    },
+
+    async restoreFromPoint(pointId) {
+      const point = get().restorePoints.find((p) => p.id === pointId);
+      if (!point) return;
+      await get().savePoint(`Antes de volver a «${point.reason}»`);
+      await store.saveBase(point.base);
+      for (const p of point.profiles) await store.saveProfile(p);
+      // A profile made after the copy goes too, unless CVs were saved with it.
+      const versions = await store.listVersions();
+      for (const p of get().profiles) {
+        if (!point.profiles.some((q) => q.id === p.id) && !versions.some((v) => v.profileId === p.id)) await store.deleteProfile(p.id);
+      }
+      const profiles = await store.listProfiles();
+      set((s) => {
+        s.base = { ...point.base, updatedAt: Date.now() };
+        s.profiles = profiles;
+        if (!profiles.some((p) => p.id === s.selectedProfileId)) s.selectedProfileId = profiles[0]?.id ?? "";
+      });
+    },
+
+    async deletePoint(pointId) {
+      const points = get().restorePoints.filter((p) => p.id !== pointId);
+      await store.saveRestorePoints(points);
+      set((s) => { s.restorePoints = points; });
     },
 
     async saveProfile(p) {
@@ -316,6 +361,7 @@ export const useApp = create<AppState>()(immer((set, get) => {
     },
 
     async loadDemo() {
+      if (get().base.experiences.length || get().base.personal.fullName) await get().savePoint("Antes de cargar la demo");
       await store.saveBase(buildDemoBase());
       for (const p of buildDemoProfiles()) await store.saveProfile(p);
       const settings = { ...get().settings, demoLoaded: true };
@@ -330,7 +376,10 @@ export const useApp = create<AppState>()(immer((set, get) => {
     },
 
     async removeDemo() {
+      await get().savePoint("Antes de quitar la demo");
+      const points = get().restorePoints;
       await store.wipeAllData();
+      await store.saveRestorePoints(points);
       const { apiKeys, aiProviderId, favoriteModels, discoveredModels } = get().settings;
       const settings = SettingsSchema.parse({ apiKeys, aiProviderId, favoriteModels, discoveredModels });
       await store.saveSettings(settings);
@@ -645,6 +694,7 @@ export const useApp = create<AppState>()(immer((set, get) => {
           s.profiles = [];
           s.versions = [];
           s.applications = [];
+          s.restorePoints = [];
           s.settings = settings;
           s.kit = defaultKit();
           s.selectedProfileId = "";

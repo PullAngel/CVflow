@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { ask } from "../dialog";
 import { ClaudeEngineCard } from "../components/ClaudeEngine";
 import { YourDataCard } from "../components/YourData";
+import { RestorePoints } from "../components/RestorePoints";
 import { useApp } from "../../state/store";
 import { Field } from "../components/shared";
 import { providers, getProvider, pickDefaultModel, connectionTestRequest } from "../../core/ai/providers";
@@ -197,6 +198,7 @@ export function SettingsPage() {
       </div>
 
       <YourDataCard />
+      <RestorePoints />
 
       <div className="card">
         <h2>Respaldos</h2>

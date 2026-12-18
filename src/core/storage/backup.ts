@@ -5,16 +5,17 @@
  */
 import { saveFile } from "../export/save";
 import { BackupSchema, SCHEMA_VERSION, type Backup } from "../domain/model";
-import { db, loadApplications, loadBase, loadKit, loadSettings, saveApplications, saveBase, saveKit, saveSettings } from "./db";
+import { db, loadApplications, loadBase, loadKit, loadRestorePoints, loadSettings, saveApplications, saveBase, saveKit, saveRestorePoints, saveSettings } from "./db";
 
 export async function createBackup(): Promise<Backup> {
-  const [base, profiles, versions, settings, kit, applications] = await Promise.all([
+  const [base, profiles, versions, settings, kit, applications, restorePoints] = await Promise.all([
     loadBase(),
     db.profiles.toArray(),
     db.versions.toArray(),
     loadSettings(),
     loadKit(),
     loadApplications(),
+    loadRestorePoints(),
   ]);
   const { apiKeys: _omitted, ...safeSettings } = settings;
   return {
@@ -26,6 +27,7 @@ export async function createBackup(): Promise<Backup> {
     versions,
     kit,
     applications,
+    restorePoints,
     settings: safeSettings,
   };
 }
@@ -61,6 +63,7 @@ export async function importBackup(json: string): Promise<{ ok: true } | { ok: f
     if (backup.kit) await saveKit(backup.kit);
     // Same for the application log: an older backup has none.
     if (backup.applications) await saveApplications(backup.applications);
+    if (backup.restorePoints) await saveRestorePoints(backup.restorePoints);
   });
   const current = await loadSettings();
   await saveSettings({ ...current, ...backup.settings, apiKeys: current.apiKeys });

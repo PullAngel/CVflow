@@ -491,6 +491,17 @@ export const ApplicationLogSchema = z.object({ items: z.array(ApplicationSchema)
 export type ApplicationStatus = z.infer<typeof ApplicationStatusSchema>;
 export type Application = z.infer<typeof ApplicationSchema>;
 
+/* ----------------------------- Restore points ----------------------------- */
+
+/** What the Base and the profiles looked like just before something rewrote them. */
+export const RestorePointSchema = z.object({
+  id: z.string(),
+  at: z.number(),
+  reason: z.string(),
+  base: ProfessionalBaseSchema,
+  profiles: z.array(ProfileSchema),
+});
+
 /* --------------------------------- Backup --------------------------------- */
 
 export const BackupSchema = z.object({
@@ -504,6 +515,8 @@ export const BackupSchema = z.object({
   kit: ApplicationKitSchema.optional(),
   /** Absent in backups made before the application log existed. */
   applications: z.array(ApplicationSchema).optional(),
+  /** Absent in backups made before restore points existed. */
+  restorePoints: z.array(RestorePointSchema).optional(),
   settings: SettingsSchema.omit({ apiKeys: true }).partial().default({}),
 });
 
@@ -538,4 +551,5 @@ export type TailorStep = z.infer<typeof TailorStepSchema>;
 export type TailorSession = z.infer<typeof TailorSessionSchema>;
 export type Settings = z.infer<typeof SettingsSchema>;
 export type AIModelInfo = z.infer<typeof AIModelInfoSchema>;
+export type RestorePoint = z.infer<typeof RestorePointSchema>;
 export type Backup = z.infer<typeof BackupSchema>;

@@ -9,11 +9,12 @@
  * • `serialize`/`deserialize` are intentional indirection points: adding
  *   at-rest encryption later means changing these two functions only.
  */
+import { z } from "zod";
 import Dexie, { type Table } from "dexie";
 import { MemoryDb } from "./memoryDb";
 import {
   type ProfessionalBase, type Profile, type Version, type Settings, type TailorSession,
-  type ApplicationKit, ApplicationKitSchema, type Application, ApplicationLogSchema, ProfessionalBaseSchema, SettingsSchema, TailorSessionSchema,
+  type ApplicationKit, ApplicationKitSchema, type RestorePoint, RestorePointSchema, type Application, ApplicationLogSchema, ProfessionalBaseSchema, SettingsSchema, TailorSessionSchema,
 } from "../domain/model";
 
 /** Encryption seam. Today: identity. Tomorrow: AES-GCM with a user passphrase. */
@@ -64,6 +65,7 @@ const SETTINGS_KEY = "settings";
 const SESSION_KEY = "activeSession";
 const KIT_KEY = "applicationKit";
 const APPLICATIONS_KEY = "applications";
+const POINTS_KEY = "restorePoints";
 
 /* ------------------------------ Professional Base ------------------------- */
 
@@ -100,6 +102,18 @@ export async function loadApplications(): Promise<Application[]> {
 
 export async function saveApplications(items: Application[]): Promise<void> {
   await db.kv.put({ key: APPLICATIONS_KEY, value: serialize({ items }) });
+}
+
+/* ----------------------------- Restore points ----------------------------- */
+
+export async function loadRestorePoints(): Promise<RestorePoint[]> {
+  const row = await db.kv.get(POINTS_KEY);
+  const parsed = z.array(RestorePointSchema).safeParse(deserialize(row?.value ?? []));
+  return parsed.success ? parsed.data : [];
+}
+
+export async function saveRestorePoints(points: RestorePoint[]): Promise<void> {
+  await db.kv.put({ key: POINTS_KEY, value: serialize(points) });
 }
 
 /* ---------------------------------- Profiles ------------------------------ */
