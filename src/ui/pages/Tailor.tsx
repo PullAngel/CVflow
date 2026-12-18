@@ -1,4 +1,6 @@
 import { OfferInput } from "../components/OfferInput";
+import { EnglishCv } from "../components/EnglishCv";
+import { missingTranslations } from "../../core/i18n/english";
 import { useState } from "react";
 import { useApp } from "../../state/store";
 import { Field, ListField, PaperPreview, ProposalCard, splitList } from "../components/shared";
@@ -109,6 +111,12 @@ function InputStep({ onOpenSettings }: { onOpenSettings: () => void }) {
   const startManual = useApp((s) => s.startManual);
   const cancelAnalysis = useApp((s) => s.cancelAnalysis);
   const [extra, setExtra] = useState(false);
+  const [translating, setTranslating] = useState(false);
+  // Only an English profile needs translations; count them only then.
+  const untranslated = useApp((s) => {
+    const p = s.profiles.find((x) => x.id === s.selectedProfileId);
+    return p?.rules.language === "en" ? missingTranslations(s.base, s.profiles).length : 0;
+  });
 
   const configured = aiReady;
 
@@ -131,6 +139,13 @@ function InputStep({ onOpenSettings }: { onOpenSettings: () => void }) {
             {profiles.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
           </select>
         </label>
+        {untranslated > 0 && (
+          <div className="notice spread" role="status">
+            <span>Este perfil es en inglés y {untranslated} textos todavía saldrían en español.</span>
+            <button className="btn" onClick={() => setTranslating(true)}>Traducir</button>
+          </div>
+        )}
+        {translating && <EnglishCv onClose={() => setTranslating(false)} />}
         <OfferInput Paste={JobTextField} />
         <button className="btn ghost" onClick={() => setExtra(!extra)}>
           {extra ? "Ocultar datos opcionales" : "Agregar datos opcionales"}

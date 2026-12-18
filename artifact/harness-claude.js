@@ -30,6 +30,11 @@
 
   function answer(input, opts) {
     if (input.includes("Transcribes un CV")) return { text: JSON.stringify(spanishCv) };
+    if (input.includes("Traduces textos de un CV")) {
+      // Plumbing only: returns each text marked, keeping its figures and names.
+      const list = JSON.parse(input.split("<textos>")[1].split("</textos>")[0]);
+      return { text: JSON.stringify({ items: list.map((t) => ({ n: t.n, text: "(en) " + t.text })) }) };
+    }
     if (input.includes("Transcribe el aviso de trabajo que aparece")) return { text: offer({}) };
     if (input.includes("<direccion>")) {
       const url = input.match(/<direccion>(.*?)<\/direccion>/)[1];

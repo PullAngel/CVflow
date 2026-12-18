@@ -169,6 +169,13 @@ export const ProfessionalBaseSchema = z.object({
   availability: z.string().default(""),
   salary: SalaryExpectationSchema.default({}),
   notes: z.string().default(""),           // private — NEVER sent to the AI
+  /**
+   * Reviewed translations, keyed by the exact original text (trimmed).
+   * Keyed by text, not by where it sits, so editing the original makes its
+   * translation stop applying instead of showing an English line that no
+   * longer says the same thing. Absent in a Base older than the English CV.
+   */
+  translations: z.object({ en: z.record(z.string(), z.string()).default({}) }).default({}),
   updatedAt: z.number().default(0),
 });
 

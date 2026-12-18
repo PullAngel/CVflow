@@ -12,6 +12,7 @@ import type {
 import { SectionIdSchema } from "../domain/model";
 import { isPhoto, photoFor } from "../photo";
 import { formatMonthYear, formatPeriod } from "./dates";
+import { toEnglish } from "../i18n/english";
 
 const TITLES: Record<"es" | "en", Record<SectionId, string>> = {
   es: {
@@ -118,6 +119,8 @@ export function buildResume(base: ProfessionalBase, profile: Profile): ResumeSna
   const lang = rules.language;
   const t = TITLES[lang];
   const p = base.personal;
+  /** In English, every text the person wrote goes through their reviewed translations. */
+  const tx = lang === "en" ? (s: string) => toEnglish(base, s) : (s: string) => s;
 
   const contactLine = [p.email, p.phone, p.location].filter(Boolean).join(" · ");
 
@@ -128,7 +131,7 @@ export function buildResume(base: ProfessionalBase, profile: Profile): ResumeSna
 
     switch (sectionId) {
       case "summary": {
-        const text = rules.summaryOverride || p.summary;
+        const text = tx(rules.summaryOverride || p.summary);
         if (!text) break;
         sections.push({
           sectionId, title: t.summary, inline: [],
@@ -149,10 +152,10 @@ export function buildResume(base: ProfessionalBase, profile: Profile): ResumeSna
             const o = overrideFor(overrides, e.id);
             return {
               id: e.id,
-              title: `${e.role} — ${e.company}`,
+              title: `${tx(e.role)} — ${e.company}`,
               subtitle: [formatPeriod(e.startDate, e.endDate, lang), e.location].filter(Boolean).join(" · "),
-              body: o?.textOverride || e.summary,
-              bullets: e.achievements.filter((a) => included(overrides, a.id)).map((a) => a.text),
+              body: tx(o?.textOverride || e.summary),
+              bullets: e.achievements.filter((a) => included(overrides, a.id)).map((a) => tx(a.text)),
               meta: e.technologies.length ? e.technologies.join(", ") : "",
             };
           });
@@ -166,9 +169,9 @@ export function buildResume(base: ProfessionalBase, profile: Profile): ResumeSna
             const o = overrideFor(overrides, x.id);
             return {
               id: x.id,
-              title: x.name + (x.role ? ` — ${x.role}` : ""),
+              title: tx(x.name) + (x.role ? ` — ${tx(x.role)}` : ""),
               subtitle: x.url,
-              body: o?.textOverride || x.description,
+              body: tx(o?.textOverride || x.description),
               bullets: [],
               meta: x.technologies.join(", "),
             };
@@ -178,7 +181,9 @@ export function buildResume(base: ProfessionalBase, profile: Profile): ResumeSna
       }
       case "skills": {
         const section = skillsSection(
-          t.skills, base.skills.filter((s) => included(overrides, s.id)), rules.skillPriority);
+          t.skills,
+          base.skills.filter((s) => included(overrides, s.id)).map((s) => ({ ...s, name: tx(s.name), group: tx(s.group) })),
+          rules.skillPriority.map(tx));
         if (section) sections.push(section);
         break;
       }
@@ -187,9 +192,9 @@ export function buildResume(base: ProfessionalBase, profile: Profile): ResumeSna
           .filter((x) => included(overrides, x.id))
           .map((x) => ({
             id: x.id,
-            title: [x.degree, x.field].filter(Boolean).join(" · "),
+            title: [tx(x.degree), tx(x.field)].filter(Boolean).join(" · "),
             subtitle: [x.institution, ...studyPeriod(x, lang)].filter(Boolean).join(" · "),
-            body: x.notes, bullets: [], meta: "",
+            body: tx(x.notes), bullets: [], meta: "",
           }));
         if (items.length) sections.push({ sectionId, title: t.education, items, inline: [] });
         break;
@@ -209,7 +214,7 @@ export function buildResume(base: ProfessionalBase, profile: Profile): ResumeSna
         const items: SnapshotItem[] = base.courses
           .filter((x) => included(overrides, x.id))
           .map((x) => ({
-            id: x.id, title: x.name,
+            id: x.id, title: tx(x.name),
             subtitle: [x.provider, x.year].filter(Boolean).join(" · "),
             body: "", bullets: [], meta: "",
           }));
@@ -220,9 +225,9 @@ export function buildResume(base: ProfessionalBase, profile: Profile): ResumeSna
         const items: SnapshotItem[] = base.activities
           .filter((x) => included(overrides, x.id))
           .map((x) => ({
-            id: x.id, title: x.name,
+            id: x.id, title: tx(x.name),
             subtitle: [x.year, x.url].filter(Boolean).join(" · "),
-            body: overrideFor(overrides, x.id)?.textOverride || x.detail,
+            body: tx(overrideFor(overrides, x.id)?.textOverride || x.detail),
             bullets: [], meta: "",
           }));
         if (items.length) sections.push({ sectionId, title: t.activities, items, inline: [] });
@@ -234,7 +239,7 @@ export function buildResume(base: ProfessionalBase, profile: Profile): ResumeSna
             sectionId, title: t.languages, items: [],
             inline: base.languages.map((l) => {
               const level = l.cefr || (LEVEL_LABEL[lang][l.level] ?? l.level);
-              return `${l.name} (${[level, l.certification].filter(Boolean).join(", ")})`;
+              return `${tx(l.name)} (${[level, l.certification].filter(Boolean).join(", ")})`;
             }),
           });
         }
@@ -242,7 +247,7 @@ export function buildResume(base: ProfessionalBase, profile: Profile): ResumeSna
       }
       case "interests": {
         if (base.interests.length) {
-          sections.push({ sectionId, title: t.interests, items: [], inline: [...base.interests] });
+          sections.push({ sectionId, title: t.interests, items: [], inline: base.interests.map(tx) });
         }
         break;
       }
@@ -252,7 +257,7 @@ export function buildResume(base: ProfessionalBase, profile: Profile): ResumeSna
   return {
     language: lang,
     fullName: p.fullName,
-    headline: rules.headlineOverride || p.headline,
+    headline: tx(rules.headlineOverride || p.headline),
     contactLine,
     links: p.links,
     sections,

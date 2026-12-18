@@ -174,3 +174,8 @@ export const cvImportResponseSchema: ResponseSchema = obj({
 export const duplicateResponseSchema: ResponseSchema = obj({
   results: listOf({ key: str(), same: { type: "BOOLEAN" } }),
 });
+
+/** Translations of CV texts, matched to what was asked by number. */
+export const translationResponseSchema: ResponseSchema = obj({
+  items: listOf({ n: { type: "INTEGER", description: "El número del texto original." }, text: str("La traducción al inglés.") }),
+});

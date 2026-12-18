@@ -24,7 +24,7 @@ import { ExtractedCvSchema, type ExtractedCv } from "../import/cvImport";
 import { buildDuplicatePrompt, parseDuplicateAnswer, type DuplicatePair } from "../import/duplicates";
 import { normalizeExtracted } from "../import/cvNormalize";
 import {
-  companionDocsResponseSchema, cvImportResponseSchema, duplicateResponseSchema, jobAnalysisResponseSchema,
+  companionDocsResponseSchema, cvImportResponseSchema, translationResponseSchema, duplicateResponseSchema, jobAnalysisResponseSchema,
   proposalsResponseSchema,
   type ResponseSchema,
 } from "../ai/responseSchemas";
@@ -37,6 +37,47 @@ import type { Application } from "../domain/model";
 import type { SearchFilters } from "../search/filters";
 import { buildLinkPrompt, buildPhotoPrompt, parseOffer, verifyLinkRead, type LinkRead, type OfferRead } from "../offer/reader";
 import { validateProposals, type ItemCatalog, type ValidationResult } from "./proposals";
+import {
+  buildTranslationPrompt, glossaryProposals, parseTranslations,
+  type TranslatableText, type TranslationProposal,
+} from "../i18n/english";
+
+/** Texts per call: enough to be cheap, few enough that none gets skipped. */
+const TRANSLATION_BATCH = 40;
+
+/**
+ * Propose English versions of CV texts. Language names come from the fixed
+ * glossary; the rest goes to the light model in batches. Nothing is saved:
+ * the person accepts each proposal first.
+ */
+export async function proposeTranslations(
+  texts: readonly TranslatableText[], settings: Settings, signal?: AbortSignal,
+  onProgress?: (done: number, total: number) => void,
+): Promise<TranslationProposal[]> {
+  const fixed = glossaryProposals(texts);
+  const known = new Set(fixed.map((f) => f.source));
+  const rest = texts.filter((t) => !known.has(t.source));
+  const out: TranslationProposal[] = [...fixed];
+  const cfg = providerConfig(settings);
+  for (let i = 0; i < rest.length; i += TRANSLATION_BATCH) {
+    const chunk = rest.slice(i, i + TRANSLATION_BATCH);
+    const got = await completeJson(
+      cfg,
+      [{ role: "user", content: buildTranslationPrompt(chunk) }],
+      (raw) => {
+        const parsed = parseTranslations(raw, chunk);
+        if (!parsed.length) throw new Error("no devolvió ninguna traducción");
+        return parsed;
+      },
+      0.1,
+      translationResponseSchema,
+      signal,
+    );
+    out.push(...got);
+    onProgress?.(Math.min(i + TRANSLATION_BATCH, rest.length), rest.length);
+  }
+  return out;
+}
 
 interface ProviderCfg { provider: AIProvider; apiKey: string; model: string }
 

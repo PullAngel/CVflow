@@ -24,7 +24,8 @@ import { withPoint } from "../core/restore";
 import type { ImportResult } from "../core/import/importPlan";
 import { applyProposals, withAutoAcceptance } from "../core/tailor/proposals";
 import { supportedKeywords } from "../core/tailor/evidence";
-import { analyzeJob, generateCompanionDocs, proposeChanges, searchJobs } from "../core/tailor/pipeline";
+import { analyzeJob, generateCompanionDocs, proposeChanges, proposeTranslations, searchJobs } from "../core/tailor/pipeline";
+import { missingTranslations, withTranslations, type TranslationProposal } from "../core/i18n/english";
 import type { FoundJob } from "../core/search/reverseSearch";
 import { readFilters, type SearchFilters } from "../core/search/filters";
 import { buildDemoBase, buildDemoProfiles } from "../core/demo/demoData";
@@ -142,6 +143,11 @@ interface AppState {
 
   loadDemo(): Promise<void>;
   removeDemo(): Promise<void>;
+
+  /** Ask for English versions of every text the English CVs would still show in Spanish. Saves nothing. */
+  proposeMissingTranslations(signal?: AbortSignal, onProgress?: (done: number, total: number) => void): Promise<TranslationProposal[]>;
+  /** Save translations the person accepted; an empty text removes one. */
+  saveTranslations(accepted: { source: string; text: string }[]): Promise<void>;
 
   startAnalysis(): Promise<void>;
   startManual(): void;
@@ -479,6 +485,18 @@ export const useApp = create<AppState>()(immer((set, get) => {
         s.sessionRestored = false;
       });
       get().dismissLastImport();
+    },
+
+    async proposeMissingTranslations(signal, onProgress) {
+      const { base, profiles, settings } = get();
+      const missing = missingTranslations(base, profiles);
+      if (!missing.length) return [];
+      return proposeTranslations(missing, settings, signal, onProgress);
+    },
+
+    async saveTranslations(accepted) {
+      if (!accepted.length) return;
+      await get().setBase(withTranslations(get().base, accepted));
     },
 
     updateSessionJob(patch) {

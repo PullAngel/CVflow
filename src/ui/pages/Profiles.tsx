@@ -2,6 +2,8 @@ import { useState } from "react";
 import { ask } from "../dialog";
 import { ImportCv } from "../components/ImportCv";
 import { ImportUndo } from "../components/ImportUndo";
+import { EnglishCv } from "../components/EnglishCv";
+import { englishCopy, missingTranslations } from "../../core/i18n/english";
 import { useApp } from "../../state/store";
 import { Field, ListField, Modal, PaperPreview, splitList } from "../components/shared";
 import { buildResume, orderedSections } from "../../core/tailor/buildResume";
@@ -22,6 +24,17 @@ export function ProfilesPage({ onOpenSettings }: { onOpenSettings: () => void })
   const [previewing, setPreviewing] = useState<Profile | null>(null);
   const [fromCv, setFromCv] = useState(false);
   const describeLastImport = useApp((s) => s.describeLastImport);
+  const [translating, setTranslating] = useState(false);
+  /** Texts an English CV would still show in Spanish. */
+  const untranslated = missingTranslations(base, profiles).length;
+  const hasEnglish = profiles.some((p) => p.rules.language === "en");
+
+  /** One click to an English CV: copy the profile, then review the translations it needs. */
+  const makeEnglish = async (p: Profile) => {
+    const copy = englishCopy(p, id(), Date.now());
+    await saveProfile(copy);
+    setTranslating(true);
+  };
 
   const newProfile = () =>
     setEditing(ProfileSchema.parse({ id: id(), name: "", createdAt: Date.now(), updatedAt: Date.now() }));
@@ -36,6 +49,13 @@ export function ProfilesPage({ onOpenSettings }: { onOpenSettings: () => void })
         </div>
       </div>
       <ImportUndo />
+      {hasEnglish && untranslated > 0 && (
+        <div className="notice spread" role="status">
+          <span>Tus CVs en inglés todavía muestran {untranslated} textos en español.</span>
+          <button className="btn" onClick={() => setTranslating(true)}>Traducir</button>
+        </div>
+      )}
+      {translating && <EnglishCv onClose={() => setTranslating(false)} />}
       <p className="muted small">Un perfil no es un documento: es una configuración sobre tu experiencia. Si la editas, todos los perfiles se actualizan.</p>
 
       {profiles.length === 0 && (
@@ -57,6 +77,9 @@ export function ProfilesPage({ onOpenSettings }: { onOpenSettings: () => void })
           </div>
           <div className="row">
             <button className="btn ghost" onClick={() => setPreviewing(p)}>Vista</button>
+            {p.rules.language === "es"
+              ? <button className="btn ghost" title="Crea una copia de este perfil con el CV en inglés" onClick={() => void makeEnglish(p)}>Versión en inglés</button>
+              : <button className="btn ghost" onClick={() => setTranslating(true)}>Traducciones{untranslated ? ` (${untranslated} sin traducir)` : ""}</button>}
             <button className="btn ghost" onClick={() => setEditing(structuredClone(p))}>Editar</button>
             <button className="btn ghost danger" onClick={() => { void ask(`¿Eliminar el perfil “${p.name}”? Sus versiones guardadas también se eliminarán.`).then((ok) => { if (ok) void removeProfile(p.id); }); }}>Eliminar</button>
           </div>
