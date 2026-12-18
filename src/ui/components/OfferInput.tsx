@@ -1,12 +1,19 @@
 import { useEffect, useRef, useState } from "react";
 import { useApp } from "../../state/store";
-import { readOfferImages, readOfferLink } from "../../core/tailor/pipeline";
-import { BOOKMARKLET, composeOffer, type LinkRead, type OfferRead } from "../../core/offer/reader";
+import { readOfferImages, readOfferPage } from "../../core/tailor/pipeline";
+import { getPageFetcher, PageFetchError } from "../../core/offer/pageRead";
+import { BOOKMARKLET, composeOffer, type OfferRead } from "../../core/offer/reader";
+import { CONFIRMED_SITES, linkRefusal, siteNames } from "../../core/offer/platforms";
 import { expiry } from "../../core/offer/expiry";
 
-type Mode = "text" | "link" | "photo" | "portal";
-const MODES: [Mode, string][] = [["text", "Pegar texto"], ["link", "Link del aviso"], ["photo", "Foto o captura"], ["portal", "Desde LinkedIn u otro portal"]];
-const host = (u: string) => { try { return new URL(u).hostname.replace(/^www\./, ""); } catch { return ""; } };
+/*
+ * Order of the ways in, most reliable first (Angel, 2026-12-18): paste the
+ * text or upload a screenshot; a link only for the sites in platforms.ts; the
+ * bookmarklet, folded away, for any other site. Nothing on this screen offers
+ * what has not been seen working.
+ */
+type Mode = "text" | "photo" | "link";
+const MODES: [Mode, string][] = [["text", "Pegar texto"], ["photo", "Subir captura"], ["link", "Link"]];
 const txt = (x: unknown) => (x == null ? "" : String(x).trim());
 
 /** A big photo is shrunk before it is sent: reading it does not need more. */
@@ -25,36 +32,33 @@ async function shrink(file: File): Promise<Blob> {
   }
 }
 
-function Portal({ onPaste }: { onPaste: () => void }) {
+/** The bookmarklet, for any site, folded away: it works, but it is the slowest way. */
+function Bookmarklet() {
   const [copied, setCopied] = useState("");
   const copy = async () => {
     try { await navigator.clipboard.writeText(BOOKMARKLET); setCopied("✓ Copiado."); }
     catch { setCopied("Tu navegador no me deja copiar desde aquí: selecciona el texto del recuadro y cópialo."); }
   };
   return (
-    <div className="stack">
-      <p className="small">
-        LinkedIn y muchos portales solo muestran el aviso completo con la sesión iniciada, y Claude no puede entrar con tu cuenta.
-        Este atajo copia el aviso que tú estás viendo en tu navegador, para pegarlo aquí. Es gratis y no usa ningún servicio externo.
-      </p>
-      <ol className="small">
-        <li>En la computadora, crea un marcador nuevo en tu navegador. Como nombre pon «Copiar a CVFlow» y como dirección pega el código de abajo.</li>
-        <li>Abre el aviso en LinkedIn, Bumeran, ZonaJobs, Computrabajo u otro portal, con tu sesión iniciada si hace falta.</li>
-        <li>Toca el marcador «Copiar a CVFlow». Copia el título, la empresa, el link y la descripción.</li>
-        <li>Vuelve aquí y pégalo en «Pegar texto».</li>
-      </ol>
-      <textarea readOnly value={BOOKMARKLET} rows={4} style={{ fontFamily: "monospace", fontSize: 12 }}
-        onFocus={(e) => e.target.select()} aria-label="Código del marcador" />
-      <div className="row">
-        <button type="button" className="btn" onClick={() => void copy()}>Copiar el código</button>
-        <button type="button" className="btn primary" onClick={onPaste}>Ya lo copié, ir a Pegar texto</button>
+    <details className="small">
+      <summary>Otra forma, en la computadora: el marcador «Copiar a CVFlow»</summary>
+      <div className="stack">
+        <p className="small">
+          Sirve para cualquier portal, LinkedIn incluido. Corre sobre la página del aviso que ya tienes abierta en tu navegador,
+          con tu sesión si hace falta, y copia el título, la empresa, el link y la descripción. Después lo pegas en «Pegar texto».
+          No manda nada a ningún lado. Va bien en la computadora; en el teléfono es incómodo, ahí conviene la captura.
+        </p>
+        <ol className="small">
+          <li>Crea un marcador nuevo en tu navegador. Como nombre pon «Copiar a CVFlow» y como dirección pega el código de abajo.</li>
+          <li>Abre el aviso en el portal y toca el marcador.</li>
+          <li>Vuelve aquí y pega en «Pegar texto».</li>
+        </ol>
+        <textarea readOnly value={BOOKMARKLET} rows={3} style={{ fontFamily: "monospace", fontSize: 12 }}
+          onFocus={(e) => e.target.select()} aria-label="Código del marcador" />
+        <div className="row"><button type="button" className="btn" onClick={() => void copy()}>Copiar el código</button></div>
+        {copied && <p className="muted small" role="status">{copied}</p>}
       </div>
-      {copied && <p className="muted small" role="status">{copied}</p>}
-      <p className="muted small">
-        En el teléfono es más simple usar «Compartir › Copiar enlace» del aviso y pegarlo en «Link del aviso», o sacar una captura
-        y usar «Foto o captura». Si el portal te deja ver la descripción completa, también puedes seleccionarla y copiarla a mano.
-      </p>
-    </div>
+    </details>
   );
 }
 
@@ -70,7 +74,6 @@ export function OfferInput({ Paste }: { Paste: () => JSX.Element }) {
   const [link, setLink] = useState(url);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ kind: "error" | "note"; text: string } | null>(null);
-  const [candidate, setCandidate] = useState<{ url: string; data: OfferRead } | null>(null);
   const [files, setFiles] = useState<File[]>([]);
   const ctl = useRef<AbortController | null>(null);
   useEffect(() => { if (url) setLink((l) => l || url); }, [url]);
@@ -85,7 +88,7 @@ export function OfferInput({ Paste }: { Paste: () => JSX.Element }) {
     ctl.current?.abort();
     const c = new AbortController();
     ctl.current = c;
-    setBusy(true); setMsg(null); setCandidate(null);
+    setBusy(true); setMsg(null);
     try { await work(c.signal); }
     catch (e) { if (!c.signal.aborted) setMsg({ kind: "error", text: e instanceof Error && e.message ? e.message : "No pude completar la lectura. Intenta de nuevo o pega el texto." }); }
     finally { if (ctl.current === c) { ctl.current = null; setBusy(false); } }
@@ -95,12 +98,23 @@ export function OfferInput({ Paste }: { Paste: () => JSX.Element }) {
   const onLink = () => {
     const u = link.trim();
     update({ url: u });
+    const refusal = linkRefusal(u);
+    if (refusal) { setMsg({ kind: "error", text: refusal }); return; }
     return run(async (signal) => {
-      const r: LinkRead = await readOfferLink(u, settings, signal);
-      if (signal.aborted) return;
-      if (r.ok) { apply(r.data, "link", u); setMsg({ kind: "note", text: "Listo: traje el texto del aviso con la búsqueda web. Revísalo, porque puede faltar alguna parte." }); }
-      else if (r.other && r.data) setCandidate({ url: r.other, data: r.data });
-      else setMsg({ kind: "error", text: "No pude leer ese link: la búsqueda web no encontró esa página. Ábrelo, copia el texto y pégalo en «Pegar texto», o sube una captura en «Foto o captura»." });
+      try {
+        const r = await readOfferPage(u, settings, signal);
+        if (signal.aborted) return;
+        apply(r.data, "link", u);
+        setMsg({ kind: "note", text: r.method === "jsonld"
+          ? `Listo: ${r.via} abrió la página y traje el aviso de sus datos estructurados. Revísalo igual.`
+          : `Listo: ${r.via} abrió la página y Claude separó el aviso del resto. Revísalo por si falta alguna parte.` });
+      } catch (e) {
+        if (signal.aborted) return;
+        if (!(e instanceof PageFetchError)) throw e;
+        setMsg({ kind: "error", text: e.kind === "gone"
+          ? `${e.message} Si en el sitio lo ves abierto, copia el texto o sube una captura.`
+          : `${e.message} Copia el texto del aviso y pégalo, o sube una captura.` });
+      }
     });
   };
   const onPhoto = () => run(async (signal) => {
@@ -113,10 +127,11 @@ export function OfferInput({ Paste }: { Paste: () => JSX.Element }) {
   });
 
   const closed = raw.trim() ? expiry(raw, reading) : null;
+  const refusal = link.trim() ? linkRefusal(link) : "";
   const spinner = (
     <div className="row">
       <div className="spinner" />
-      <span className="muted small">{mode === "link" ? "Buscando el aviso en la web…" : "Leyendo la captura…"}</span>
+      <span className="muted small">{mode === "link" ? "Abriendo el aviso…" : "Leyendo la captura…"}</span>
       <button type="button" className="btn ghost" onClick={cancel}>Cancelar</button>
     </div>
   );
@@ -124,37 +139,36 @@ export function OfferInput({ Paste }: { Paste: () => JSX.Element }) {
   return (
     <div className="stack">
       <div className="row" role="group" aria-label="Cómo traer la oferta" style={{ flexWrap: "wrap" }}>
-        {MODES.map(([k, l]) => (
+        {MODES.filter(([k]) => k !== "link" || getPageFetcher()).map(([k, l]) => (
           <button key={k} type="button" className={`btn ${mode === k ? "primary" : "ghost"}`} aria-pressed={mode === k} disabled={busy}
-            onClick={() => { setMode(k); setMsg(null); setCandidate(null); }}>{l}</button>
+            onClick={() => { setMode(k); setMsg(null); }}>{l}</button>
         ))}
       </div>
       {mode === "text" && <Paste />}
-      {mode === "portal" && <Portal onPaste={() => { setMode("text"); setMsg(null); }} />}
       {mode === "link" && (
         <div className="stack">
           <label className="field">
             <span>Link del aviso</span>
-            <input type="url" inputMode="url" placeholder="https://…" value={link} disabled={busy} onChange={(e) => setLink(e.target.value)} />
+            <input type="url" inputMode="url" placeholder="https://…" value={link} disabled={busy} onChange={(e) => { setLink(e.target.value); setMsg(null); }} />
           </label>
           <p className="muted small">
-            Claude no puede abrir links: busca ese aviso en la web y, si encuentra esa misma página, trae su texto. Usa la búsqueda web,
-            que gasta más de tu plan. Funciona mejor con avisos públicos; si es de LinkedIn y no lo encuentra, usa «Desde LinkedIn u otro portal».
+            {CONFIRMED_SITES.length
+              ? `Solo para avisos de ${siteNames()}: son los portales que probé con el lector de páginas ${getPageFetcher()?.label ?? "TinyFish"} y traen el aviso completo. `
+              : "Todavía no hay portales confirmados para leer con el link. "}
+            LinkedIn, Indeed y Glassdoor no dejan leer sus avisos así. Para cualquier otro portal, pega el texto o sube una captura.
           </p>
+          {refusal && <p className="small" role="status">{refusal}</p>}
+          <details className="small">
+            <summary>Hace falta el conector TinyFish (gratis)</summary>
+            <ol>
+              <li>Crea una cuenta gratis en TinyFish (no pide tarjeta; lee hasta 1.000 páginas por día).</li>
+              <li>En claude.ai, abre Ajustes › Conectores, agrega «TinyFish» e inicia sesión con esa cuenta.</li>
+              <li>Vuelve aquí y lee un link: la primera vez Claude te pregunta si esta página puede usar el conector.</li>
+            </ol>
+            <p className="muted">La página solo le pide a TinyFish la dirección del aviso; no le manda tu CV ni tus datos. Después Claude separa el aviso del resto de la página, y eso gasta un poco de tu plan.</p>
+          </details>
           {busy ? spinner : (
-            <button type="button" className="btn primary" disabled={!/^https?:\/\/[^\s/]+\.[^\s]+$/.test(link.trim())} onClick={() => void onLink()}>Leer el aviso</button>
-          )}
-          {candidate && (
-            <div className="card">
-              <p className="small">
-                No encontré esa página exacta, pero sí un aviso que parece el mismo en {host(candidate.url)}: «{txt(candidate.data.title) || "sin título"}»
-                {txt(candidate.data.company) ? ` de ${txt(candidate.data.company)}` : ""}.
-              </p>
-              <div className="row">
-                <button type="button" className="btn" onClick={() => { apply(candidate.data, "link", candidate.url); setCandidate(null); setMsg({ kind: "note", text: `Listo: usé el aviso de ${host(candidate.url)}. Revisa que sea el mismo puesto.` }); }}>Usar ese aviso</button>
-                <button type="button" className="btn ghost" onClick={() => { setCandidate(null); setMode("text"); }}>Lo pego yo</button>
-              </div>
-            </div>
+            <button type="button" className="btn primary" disabled={!/^https?:\/\/[^\s/]+\.[^\s]+$/.test(link.trim()) || !!refusal} onClick={() => void onLink()}>Leer el aviso</button>
           )}
         </div>
       )}
@@ -174,6 +188,7 @@ export function OfferInput({ Paste }: { Paste: () => JSX.Element }) {
         </div>
       )}
       {msg && <p className={msg.kind === "error" ? "error" : "muted small"} role="status">{msg.text}</p>}
+      <Bookmarklet />
       {reading && reading.asks.length > 0 && reading.sig === raw.trim().slice(0, 160) && (
         <div className="card" role="note">
           <b className="small">Además del CV, esta postulación pide:</b>

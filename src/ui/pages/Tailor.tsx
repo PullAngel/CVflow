@@ -159,7 +159,7 @@ function InputStep({ onOpenSettings }: { onOpenSettings: () => void }) {
           <p className="small">
             Este aviso viene de una búsqueda y es solo un resumen.{" "}
             {jobUrl.startsWith("https://") && <a href={jobUrl} target="_blank" rel="noreferrer">Ábrelo</a>}
-            {" "}y pega aquí el texto completo, o tráelo con «Link del aviso», para que el análisis sea bueno.
+            {" "}y pega aquí el texto completo o sube una captura, para que el análisis sea bueno.
           </p>
         </div>
       )}

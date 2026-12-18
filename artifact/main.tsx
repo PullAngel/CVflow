@@ -18,6 +18,8 @@ import { setFileSaver } from "../src/core/export/save";
 import { makeArtifactSaver } from "../src/core/export/artifactSaver";
 import { createAccountSync, type HostRuntime } from "../src/core/storage/accountSync";
 import { setAccountSync } from "../src/core/storage/accountHandle";
+import { PageFetchError, setPageFetcher } from "../src/core/offer/pageRead";
+import { createMcpFetcher, ROUTES, type McpLike } from "../src/core/offer/mcpFetcher";
 
 type KeyValueHost = NonNullable<Parameters<typeof createAccountSync>[0]["legacy"]>;
 
@@ -26,6 +28,19 @@ async function start() {
   const hostStorage = (globalThis as { storage?: KeyValueHost }).storage;
   useOnlyProvider(createClaudeProvider(() => detectRuntime(claude)));
   setFileSaver(makeArtifactSaver(claude));
+
+  // Opening a posting's link goes through a connector of the viewer's (capability
+  // `mcp`). The namespace resolves later, or null; asking for it never blocks the boot.
+  const use = (claude as { use?: (n: string) => Promise<unknown> } | undefined)?.use;
+  const mcp = typeof use === "function" ? use.call(claude, "mcp").catch(() => null) : Promise.resolve(null);
+  setPageFetcher({
+    label: ROUTES.map((r) => r.server).join(" o "),
+    async fetch(url, signal) {
+      const ns = (await mcp) as McpLike | null;
+      if (!ns) throw new PageFetchError("En esta vista no hay conectores disponibles.", "not-connected");
+      return createMcpFetcher(ns).fetch(url, signal);
+    },
+  });
 
   const storage = await import("../src/core/storage/db");
   const backup = await import("../src/core/storage/backup");

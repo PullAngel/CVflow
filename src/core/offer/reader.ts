@@ -94,4 +94,25 @@ export function composeOffer(j: OfferRead, via: string): { rawText: string; read
  * in the person's own browser, only when they tap it, copies the posting to
  * the clipboard and sends nothing anywhere.
  */
-export const BOOKMARKLET = "javascript:(()=>{const g=l=>{for(const s of l.split(',')){const e=document.querySelector(s);const v=e&&(e.innerText||'').trim();if(v)return v}return''};const t=g('.job-details-jobs-unified-top-card__job-title,.top-card-layout__title,h1')||document.title;const c=g('.job-details-jobs-unified-top-card__company-name,.topcard__org-name-link,[data-test=company-name]');const d=g('%23job-details,.jobs-description__content,.jobs-box__html-content,.show-more-less-html__markup,.description__text,[class*=description],main,article')||document.body.innerText;const id=new URLSearchParams(location.search).get('currentJobId');const x=[t,c,id?'https://www.linkedin.com/jobs/view/'+id+'/':location.origin+location.pathname,'',d].filter((v,i)=>v||i===3).join('\\n').trim();const ok=()=>alert('CVFlow: copié el aviso. Pégalo en Adaptar, Pegar texto.');navigator.clipboard&&navigator.clipboard.writeText?navigator.clipboard.writeText(x).then(ok,()=>prompt('Copia este texto y pégalo en CVFlow:',x)):prompt('Copia este texto y pégalo en CVFlow:',x)})()";
+/*
+ * The bookmarklet, readable. It is kept as plain text because it runs in the
+ * portal's page, not in this app. Order: the portal's own JobPosting block
+ * (JSON-LD, exact and complete), then the known boxes of LinkedIn and Indeed,
+ * then any description-like box. HTML is turned into text with DOMParser,
+ * which never runs the page's markup. It sends nothing: it only copies.
+ */
+export const BOOKMARKLET_SOURCE = `(()=>{
+const T=h=>{const x=String(h||'').replace(/<li[^>]*>/gi,'\\n- ').replace(/<br\\s*\\/?>|<\\/(p|div|li|ul|ol|h[1-6])>/gi,'\\n');return (new DOMParser().parseFromString(x,'text/html').body.textContent||'').replace(/[ \\t]+/g,' ').replace(/\\n\\s*\\n\\s*\\n+/g,'\\n\\n').trim()};
+const g=l=>{for(const s of l.split(',')){const e=document.querySelector(s);const v=e&&(e.innerText||e.textContent||'').trim();if(v)return v}return''};
+let t='',c='',w='',d='';
+for(const s of document.querySelectorAll('script[type="application/ld+json"]')){try{const j=JSON.parse(s.textContent);const a=[].concat(j,(j&&j['@graph'])||[]);const p=a.find(x=>x&&[].concat(x['@type']).indexOf('JobPosting')>=0);if(p&&p.description){t=p.title||'';const o=p.hiringOrganization;c=(o&&o.name)||(typeof o=='string'?o:'');const L=[].concat(p.jobLocation||[])[0];const A=L&&L.address;w=A?[A.addressLocality,A.addressRegion].filter(Boolean).join(', '):'';d=T(p.description);break}}catch(e){}}
+if(!d){t=g('.job-details-jobs-unified-top-card__job-title,.top-card-layout__title,[data-testid="jobsearch-JobInfoHeader-title"],h1')||document.title;c=g('.job-details-jobs-unified-top-card__company-name,.topcard__org-name-link,[data-testid="inlineHeader-companyName"],[data-company-name],[data-test=company-name]');d=g('#jobDescriptionText,#job-details,.jobs-description__content,.jobs-box__html-content,.show-more-less-html__markup,.description__text,[class*=description],main,article')||document.body.innerText}
+const q=new URLSearchParams(location.search);const id=q.get('currentJobId');const jk=q.get('vjk')||q.get('jk');
+const u=id?'https://www.linkedin.com/jobs/view/'+id+'/':jk&&/indeed\\./.test(location.hostname)?location.origin+'/viewjob?jk='+jk:location.origin+location.pathname;
+const x=[t,c,w,u,'',d].filter((v,i)=>v||i===4).join('\\n').trim();
+const ok=()=>alert('CVFlow: copié el aviso. Pégalo en Adaptar, Pegar texto.');
+navigator.clipboard&&navigator.clipboard.writeText?navigator.clipboard.writeText(x).then(ok,()=>prompt('Copia este texto y pégalo en CVFlow:',x)):prompt('Copia este texto y pégalo en CVFlow:',x)
+})()`;
+
+/** As a bookmark address: one line, with % and # escaped so the browser hands it over intact. */
+export const BOOKMARKLET = "javascript:" + BOOKMARKLET_SOURCE.replace(/\n/g, "").replace(/%/g, "%25").replace(/#/g, "%23");
