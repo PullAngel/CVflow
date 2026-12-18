@@ -4,6 +4,17 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es/). Versionado
 
 ## [1.5.0] — la Base guarda lo que trae un CV real (en `dev`, sin publicar)
 
+### Agregado (2026-12-18, en `dev`)
+- **Estilos de escritura.** Ocho estilos con ejemplo (Claro y profesional, Técnico y puntual, Personal y cercano, Enérgico y orientado a resultados, Ejecutivo, Académico y formal, Historia de cambio de carrera, Mínimo y directo) y estilos propios. Se elige uno predeterminado por texto en Ajustes («Sobre mí», carta, correo, mensajes de LinkedIn, respuestas del banco), un perfil puede preferir otro y al generar se puede cambiar solo esa vez, con una indicación extra opcional. El bloque de estilo va siempre después de las reglas contra inventar y ATS y dice que no puede contradecirlas; el control local revisa el resultado igual (pruebas sobre el texto final del prompt). Viajan en el respaldo; un respaldo viejo sigue cargando.
+- «Proponer «Sobre mí» con IA» en cada perfil: llega como cambio a revisar (antes y después, editable, bloqueado si trae algo que la experiencia no respalda) y no reemplaza el resumen propio hasta aceptarlo.
+- «Redactar con IA» en el banco de respuestas: versión corta y larga a revisar antes de guardar. Si la experiencia no dice lo que la pregunta pide (salario, disponibilidad), vuelve vacía en vez de suponerlo.
+- **CV en inglés de verdad.** Antes, un perfil en inglés traducía títulos, fechas y niveles, pero el contenido seguía en español. Ahora la Base guarda una traducción por texto (titular, resumen, puestos, logros, proyectos, estudios, habilidades, idiomas, intereses), y el CV en inglés la usa. «Versión en inglés» crea la copia del perfil; «Traducciones» propone con IA lo que falta, con glosario fijo para títulos argentinos (Tecnicatura → Associate Degree, Licenciatura → Bachelor's…) y niveles de idioma. Cada traducción se revisa antes de guardarse: una que agrega una cifra o una tecnología que el original no tiene no se puede aceptar. Empresas, instituciones y tecnologías no se traducen.
+- **Buscar ofertas en más fuentes.** Cuatro grupos, cada uno una búsqueda aparte en paralelo: LinkedIn Empleos; Bumeran, ZonaJobs y Computrabajo; Indeed, Glassdoor y GetOnBrd; y la web general (páginas de empleo de empresas, Lever, Greenhouse…). Se elige dónde buscar; si un grupo falla, los demás llegan y se avisa cuál no respondió. Un mismo aviso en dos portales sale una vez, con «También en…». Enlaces para abrir la misma búsqueda en Google, DuckDuckGo, LinkedIn e Indeed desde el navegador, porque la app no puede consultarlos.
+
+### Corregido (2026-12-18, en `dev`)
+- El aviso con «Deshacer» de la importación se perdía al cambiar de pestaña; ahora queda hasta deshacer, cerrarlo o borrar ese punto, también al recargar.
+- Buscar descartaba el id que algunos portales ponen en la dirección (Indeed `jk`, LinkedIn `currentJobId`): todos los avisos de Indeed contaban como la misma página.
+
 ### Agregado (importar sin perder nada, en `dev`)
 - Puntos de restauración: antes de importar un CV, cargar o quitar la demo o quitar una foto, se guarda una copia de la Base y los perfiles (los últimos 8). En Ajustes se puede volver a cualquiera; volver también guarda lo que se deja. Viajan en el respaldo y en la copia de la cuenta.
 - Banco de fotos con recorte (arrastrar y acercar): varias fotos con nombre, una predeterminada y una elegible por perfil desde el paso de exportar. Agregar una foto, o traer la de un CV, ya no reemplaza la actual.
