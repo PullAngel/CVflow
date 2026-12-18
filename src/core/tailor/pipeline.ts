@@ -342,12 +342,20 @@ export async function readOfferPage(url: string, settings: Settings, signal?: Ab
   if (!read || read.isJobPosting === false || !String(read.text ?? "").trim()) {
     throw new PageFetchError(`${page.via} abrió la página, pero no encontré un aviso de trabajo en ella.`, "empty");
   }
+  // A page can open fine and still lack the posting's body (seen on Bumeran):
+  // better to say so than to hand over a title and the company's blurb.
+  if (read.complete === false || String(read.text).split(/\s+/).filter(Boolean).length < MIN_POSTING_WORDS) {
+    throw new PageFetchError(`${page.via} abrió la página, pero no trajo la descripción del puesto.`, "empty");
+  }
   const share = groundedShare(String(read.text), pageText);
   if (share < GROUNDED_MIN) {
     throw new PageFetchError(`La transcripción no coincide con el texto de la página (${Math.round(share * 100)}% de sus palabras están en ella), así que no la uso.`, "failed");
   }
   return { data: read, via: page.via, method: "claude" };
 }
+
+/** Fewer words than this is a title and a line, not a posting. */
+export const MIN_POSTING_WORDS = 12;
 
 export interface PageRead { data: OfferRead; via: string; method: "jsonld" | "claude" }
 

@@ -181,7 +181,7 @@ export function SearchPage({ onAdapt }: { onAdapt: () => void }) {
       {search.jobs.length > 0 && (
         <p className="muted small">
           Solo aparecen avisos vigentes cuyo enlace devolvió la búsqueda. Es un resumen: al adaptar, trae el texto
-          completo con «Link del aviso» o pégalo.
+          completo: pégalo o sube una captura.
         </p>
       )}
       {search.at > 0 && !search.busy && search.hidden > 0 && <p className="muted small">{hiddenLabel(search.hidden)}</p>}

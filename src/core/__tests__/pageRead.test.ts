@@ -9,7 +9,7 @@ import {
   bodyFromResult, buildPageTextPrompt, decodeEntities, groundedShare, GROUNDED_MIN, htmlToText, inputFromSchema,
   looksBlocked, PageFetchError, readJobPostingLd, setPageFetcher, type PageFetcher,
 } from "../offer/pageRead";
-import { createMcpFetcher, MCP_DECLARATION, type McpLike } from "../offer/mcpFetcher";
+import { createMcpFetcher, MCP_DECLARATION, ROUTES, type McpLike } from "../offer/mcpFetcher";
 import { BOOKMARKLET, BOOKMARKLET_SOURCE } from "../offer/reader";
 import { useOnlyProvider } from "../ai/providers";
 import { geminiProvider } from "../ai/providers/gemini";
@@ -122,7 +122,8 @@ describe("cuerpo de la respuesta del conector", () => {
 describe("conector por mcp", () => {
   const schema = { properties: { urls: { type: "array" }, format: { enum: ["markdown", "html"] } } };
   it("la declaración del artefacto nombra exactamente las herramientas que se llaman", () => {
-    expect(MCP_DECLARATION.servers).toEqual([{ server: "TinyFish", tools: ["fetch_content"] }, { server: "Firecrawl", tools: ["firecrawl_scrape"] }]);
+    // Antes: TinyFish y Firecrawl. Firecrawl salió (2026-12-18) porque nunca se probó de verdad.
+    expect(MCP_DECLARATION.servers).toEqual([{ server: "TinyFish", tools: ["fetch_content"] }]);
   });
   it("usa el primero conectado, con la entrada de su esquema", async () => {
     const calls: unknown[] = [];
@@ -133,9 +134,12 @@ describe("conector por mcp", () => {
       },
       async callTool(server, tool, input) { calls.push([server, tool, input]); return { content: [{ type: "text", text: JSON.stringify({ data: { html: PAGE } }) }] }; },
     };
-    const page = await createMcpFetcher(mcp).fetch("https://x.test/1");
-    expect(calls).toEqual([["Firecrawl", "firecrawl_scrape", { url: "https://x.test/1", formats: ["html"] }]]);
-    expect(page.via).toBe("Firecrawl");
+    // Antes usaba las rutas por defecto (TinyFish y Firecrawl). Con una sola ruta por defecto,
+    // la prueba de "el primero conectado" pasa dos rutas propias: la lógica que mira es la misma.
+    const other = { server: "Otro", tool: "leer", documented: (url: string) => ({ input: { url }, format: "html" as const }) };
+    const page = await createMcpFetcher(mcp, null, [ROUTES[0], other]).fetch("https://x.test/1");
+    expect(calls).toEqual([["Otro", "leer", { url: "https://x.test/1", formats: ["html"] }]]);
+    expect(page.via).toBe("Otro");
     expect(page.format).toBe("html");
   });
   it("sin permiso todavía para leer el esquema: usa la entrada documentada (esa llamada pide permiso)", async () => {
@@ -153,7 +157,7 @@ describe("conector por mcp", () => {
       async describeTool() { throw { code: "server_not_connected" }; },
       async callTool() { throw new Error("no debería llamarse"); },
     };
-    await expect(createMcpFetcher(mcp).fetch("https://x.test/1")).rejects.toMatchObject({ kind: "not-connected", message: expect.stringContaining("TinyFish o Firecrawl") });
+    await expect(createMcpFetcher(mcp).fetch("https://x.test/1")).rejects.toMatchObject({ kind: "not-connected", message: expect.stringContaining("(TinyFish)") }); // antes: "TinyFish o Firecrawl"
   });
 });
 

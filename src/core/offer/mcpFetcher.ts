@@ -2,11 +2,12 @@
  * The page fetcher of the artifact build: a connector of the viewer's in
  * claude.ai (capability `mcp`) opens the address and gives back the page.
  *
- * Which connectors, and why:
- * - TinyFish `fetch_content`: free (no card), opens the page in a real
- *   browser, so pages built with JavaScript come back whole.
- * - Firecrawl `firecrawl_scrape`: the usual alternative; free credits are few.
- * The first one the person has connected and allowed is used.
+ * Which connector, and why: TinyFish `fetch_content`, free (no card), opens
+ * the page in a real browser, so pages built with JavaScript come back whole.
+ * It is the only one tested for real (2026-12-18, see platforms.ts). Firecrawl
+ * was listed too until then; it was dropped because nobody had tried it and
+ * the screen should not offer what has not been seen working. ROUTES still
+ * takes more than one, tried in order, if another reader is ever tested.
  *
  * The tool's arguments come from its own schema (`describeTool`). When the
  * schema cannot be read yet (the connector was not allowed for this page),
@@ -32,8 +33,6 @@ export interface ConnectorRoute {
 export const ROUTES: ConnectorRoute[] = [
   // docs.tinyfish.ai/fetch-api/reference: `urls` (max 10) and `format`.
   { server: "TinyFish", tool: "fetch_content", documented: (url) => ({ input: { urls: [url], format: "html" }, format: "html" }) },
-  // github.com/firecrawl/firecrawl-mcp-server: `url` and `formats`.
-  { server: "Firecrawl", tool: "firecrawl_scrape", documented: (url) => ({ input: { url, formats: ["html"] }, format: "html" }) },
 ];
 
 /** What the manifest declares, so the declaration and the code cannot drift apart. */

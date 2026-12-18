@@ -49,13 +49,27 @@ Qué puede y qué no puede la página (contrato 0.2.111, verificado con `describ
 
 - `fetch`, `XMLHttpRequest` y `WebSocket` a otros sitios: **bloqueados** por la política de contenido.
 - `sample` con `webSearch`: Claude busca, pero **no puede abrir una dirección dada**. Encuentra el aviso solo si un buscador lo tiene indexado y sabe qué buscar; con un link de LinkedIn o de Indeed (un número o un `jk`) casi nunca alcanza.
-- `mcp`: la página puede llamar a los **conectores de quien la abre**, con su cuenta. Un conector que abre páginas resuelve el problema. Se declaran TinyFish `fetch_content` (gratis: 1.000 páginas por día y 150 por minuto, sin tarjeta, abre la página en un navegador real) y Firecrawl `firecrawl_scrape` (créditos gratis escasos).
+- `mcp`: la página puede llamar a los **conectores de quien la abre**, con su cuenta. Se declara TinyFish `fetch_content` (gratis: 1.000 páginas por día y 150 por minuto, sin tarjeta, abre la página en un navegador real). Firecrawl se sacó: nunca se probó.
 
-Orden al leer un link: conector → JSON-LD `JobPosting` (sin Claude) o texto de la página transcrito por Claude con control de que sale de ese texto (`groundedShare` ≥ 0,85) → si no hay conector, búsqueda web como antes → si todo falla, marcador o captura.
+Orden en Adaptar (2026-12-18): pegar texto o subir captura → link solo para portales de `CONFIRMED_SITES` (`src/core/offer/platforms.ts`) → marcador «Copiar a CVFlow» para cualquier otro. Con un portal confirmado: TinyFish abre la página → Claude separa el aviso con control de que sale de ese texto (`groundedShare` ≥ 0,85) y de que trae la descripción (`complete`, 12 palabras o más). Sin búsqueda web de respaldo.
 
-Declaración del artefacto de prueba: `db`, `downloads`, `sample {images, webSearch}`, `user` y `mcp {servers: [{TinyFish, [fetch_content]}, {Firecrawl, [firecrawl_scrape]}]}` (`MCP_DECLARATION` en `mcpFetcher.ts`).
+Pruebas del 2026-12-18 con TinyFish `fetch_content` (la cuenta de Angel, la misma herramienta que llama la página):
 
-Sin verificar: el esquema real de `fetch_content` en el MCP de TinyFish (se lee en tiempo de ejecución), y si TinyFish recibe el aviso de LinkedIn o el muro de inicio de sesión.
+| Portal | Resultado |
+|---|---|
+| ZonaJobs | 2 de 2 avisos completos |
+| Bumeran | 2 de 3 completos; 1 sin la descripción (se detecta y se avisa) |
+| Computrabajo Argentina | 2 de 2 completos |
+| Get on Board | 2 de 2 completos |
+| Knauf IT (careerit.knauf.com) | 1 vigente completo; 1 vencido: `page_not_found` 410 |
+| LinkedIn | `bot_blocked` (999): no entra |
+| Indeed Argentina | `target_http_error` 401: no entra |
+
+TinyFish entrega el HTML limpio, sin `<script>`: el bloque JSON-LD no llega, así que con él siempre transcribe Claude.
+
+Declaración del artefacto de prueba: `db`, `downloads`, `sample {images, webSearch}`, `user` y `mcp {servers: [{TinyFish, [fetch_content]}]}` (`MCP_DECLARATION` en `mcpFetcher.ts`).
+
+Sin verificar: la llamada desde la página dentro de claude.ai (permiso, forma exacta de la respuesta por `mcp`). Las pruebas se hicieron llamando a la misma herramienta desde una sesión de Claude.
 
 ## Lo que NO está verificado
 
