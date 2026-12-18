@@ -22,6 +22,8 @@ const IGNORED_KEYS = new Set([
   "id", "phone", "salary", "notes", "tags", "schemaVersion", "updatedAt",
   // Synonyms help match a posting; they are not a claim the person made.
   "aliases", "status",
+  // Translations back a claim only while their original is still in the Base: see buildEvidence.
+  "translations",
 ]);
 
 /** Technologies that must be in the base even when written in lowercase. */
@@ -68,7 +70,15 @@ function collect(value: unknown, out: string[]): void {
 export function buildEvidence(base: ProfessionalBase, extra: string[] = []): Evidence {
   const texts: string[] = [];
   collect(base, texts);
-  texts.push(...extra);
+  texts.push(...extra.filter((t): t is string => typeof t === "string"));
+  // A reviewed translation says the same as its original, so it backs the same
+  // claims — but only while that original is still there. When the person
+  // deletes or rewrites a text, its old translation stays stored until it is
+  // cleaned up, and must not keep authorising what the person took out.
+  const live = new Set(texts.map((t) => t.trim()));
+  for (const [source, translated] of Object.entries(base.translations?.en ?? {})) {
+    if (live.has(source.trim()) && typeof translated === "string") texts.push(translated);
+  }
 
   const words = new Set<string>();
   const numbers = new Set<string>();
