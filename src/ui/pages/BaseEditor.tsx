@@ -36,6 +36,18 @@ export function BasePage({ startImport, onImportClosed, onOpenSettings }: {
   const saveProfile = useApp((s) => s.saveProfile);
   const [pending, setPending] = useState<Pending | null>(null);
 
+  const restorePoints = useApp((s) => s.restorePoints);
+  const restoreFromPoint = useApp((s) => s.restoreFromPoint);
+  /** The copy made just before the import is the newest one. */
+  const undoImport = async () => {
+    const point = restorePoints[0];
+    if (!point) return;
+    if (!(await ask("Vuelves a como estaba antes de importar el CV. Lo que cambiaste después también se deshace, pero queda guardado como un punto en Ajustes. ¿Continuar?"))) return;
+    await restoreFromPoint(point.id);
+    setImports((n) => n + 1);
+    setImported("");
+  };
+
   const save = (patch: Partial<ProfessionalBase>) => void setBase({ ...base, ...patch });
 
   /** Add item + trigger Living Profile dialog when profiles exist. */
@@ -51,17 +63,22 @@ export function BasePage({ startImport, onImportClosed, onOpenSettings }: {
       </div>
       <p className="muted small">Tu única fuente de verdad. Todos los perfiles, CVs y cartas se generan desde aquí. Se guarda solo en este dispositivo.</p>
 
-      {imported && <div className="notice" role="status">{imported}</div>}
+      {imported && (
+        <div className="notice" role="status">
+          {imported}{" "}
+          <button className="btn" onClick={() => void undoImport()}>Deshacer</button>
+        </div>
+      )}
       {importing && (
         <ImportCv
           onClose={() => { setImporting(false); onImportClosed(); }}
           onOpenSettings={onOpenSettings}
-          onImported={(count) => {
+          onImported={({ added, merged, profileName }) => {
             setImporting(false);
             onImportClosed();
             // The list fields hold their own text, so they must remount.
             setImports((n) => n + 1);
-            setImported(`Listo: agregué ${count} elementos. Revísalos y después pega una oferta en Adaptar.`);
+            setImported(`Listo: ${added} nuevas${merged ? ` y ${merged} completadas` : ""}${profileName ? `, en el perfil «${profileName}»` : ""}. Revísalas y después pega una oferta en Adaptar.`);
           }}
         />
       )}

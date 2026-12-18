@@ -4,8 +4,20 @@
     {
       "name": "cvflow-dev",
       "runtimeExecutable": "npm",
-      "runtimeArgs": ["run", "dev"],
+      "runtimeArgs": [
+        "run",
+        "dev"
+      ],
       "port": 5173
+    },
+    {
+      "name": "cvflow-artifact",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "run",
+        "dev:artifact"
+      ],
+      "port": 5174
     }
   ]
 }

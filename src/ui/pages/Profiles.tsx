@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { ask } from "../dialog";
+import { ImportCv } from "../components/ImportCv";
 import { useApp } from "../../state/store";
 import { Field, ListField, Modal, PaperPreview, splitList } from "../components/shared";
 import { buildResume, orderedSections } from "../../core/tailor/buildResume";
@@ -11,13 +12,15 @@ const SECTION_LABEL: Record<SectionId, string> = {
   activities: "Práctica y comunidad", languages: "Idiomas", interests: "Intereses",
 };
 
-export function ProfilesPage() {
+export function ProfilesPage({ onOpenSettings }: { onOpenSettings: () => void }) {
   const profiles = useApp((s) => s.profiles);
   const base = useApp((s) => s.base);
   const saveProfile = useApp((s) => s.saveProfile);
   const removeProfile = useApp((s) => s.removeProfile);
   const [editing, setEditing] = useState<Profile | null>(null);
   const [previewing, setPreviewing] = useState<Profile | null>(null);
+  const [fromCv, setFromCv] = useState(false);
+  const [made, setMade] = useState("");
 
   const newProfile = () =>
     setEditing(ProfileSchema.parse({ id: id(), name: "", createdAt: Date.now(), updatedAt: Date.now() }));
@@ -26,8 +29,12 @@ export function ProfilesPage() {
     <div>
       <div className="spread" style={{ marginBottom: 10 }}>
         <h1>Perfiles</h1>
-        <button className="btn primary" onClick={newProfile}>+ Nuevo perfil</button>
+        <div className="row">
+          <button className="btn" onClick={() => setFromCv(true)}>+ Nuevo perfil desde un CV</button>
+          <button className="btn primary" onClick={newProfile}>+ Nuevo perfil</button>
+        </div>
       </div>
+      {made && <div className="notice" role="status">{made}</div>}
       <p className="muted small">Un perfil no es un documento: es una configuración sobre tu experiencia. Si la editas, todos los perfiles se actualizan.</p>
 
       {profiles.length === 0 && (
@@ -55,6 +62,10 @@ export function ProfilesPage() {
         </div>
       ))}
 
+      {fromCv && (
+        <ImportCv startAsNewProfile onOpenSettings={onOpenSettings} onClose={() => setFromCv(false)}
+          onImported={({ added, merged, profileName }) => { setFromCv(false); setMade(`Listo: perfil «${profileName ?? ""}» con ${added} nuevas${merged ? ` y ${merged} completadas` : ""}. Puedes deshacerlo en Ajustes > Puntos de restauración.`); }} />
+      )}
       {editing && (
         <ProfileEditor
           profile={editing}

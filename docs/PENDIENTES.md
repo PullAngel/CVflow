@@ -122,13 +122,17 @@ Hecho (ver `CHANGELOG.md`):
 - Plan de importación: qué es nuevo, qué ya está y qué se parece a algo guardado, con destino
   (perfil general, un solo perfil o un perfil nuevo) y completar sin pisar.
 
+Hecho también: la pantalla de importación con destino y revisión por entrada, «Deshacer» al
+terminar, «Nuevo perfil desde un CV» en Perfiles y la ayuda de la IA con duplicados dudosos.
+Probado en el navegador contra el Claude simulado (importar a un perfil nuevo, ver que solo
+tiene lo del CV, volver desde Ajustes).
+
 Falta:
 
-- La pantalla de importación con destino y revisión manual por entrada.
-- Botón «Deshacer» al terminar una importación.
-- Entrada «Nuevo perfil desde un CV» en Perfiles, y preguntar el destino en cualquier lugar
-  desde donde se sume un CV.
 - Probar con un CV real de QA contra el artefacto y contra Claude real.
+- El aviso con «Deshacer» se pierde al cambiar de pestaña; el punto sigue en Ajustes.
+- Preguntar el destino también en otros lugares desde donde se pueda sumar un CV, si aparecen.
+- Pasarlo a `main` y al artefacto cuando Angel lo confirme.
 
 ## 3. Pendientes anteriores
 

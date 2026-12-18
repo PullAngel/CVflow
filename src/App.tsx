@@ -138,7 +138,7 @@ export default function App() {
         {tab === "search" && <ErrorBoundary label="Buscar"><SearchPage onAdapt={() => navigate("tailor")} /></ErrorBoundary>}
         {tab === "base" && <ErrorBoundary label="Base"><BasePage startImport={startImport} onImportClosed={() => setStartImport(false)}
             onOpenSettings={() => { setStartImport(false); navigate("settings"); }} /></ErrorBoundary>}
-        {tab === "profiles" && <ErrorBoundary label="Perfiles"><ProfilesPage /></ErrorBoundary>}
+        {tab === "profiles" && <ErrorBoundary label="Perfiles"><ProfilesPage onOpenSettings={() => navigate("settings")} /></ErrorBoundary>}
         {tab === "history" && (
           <ErrorBoundary label="Historial"><HistoryPage onRestore={() => navigate("tailor")} /></ErrorBoundary>
         )}
