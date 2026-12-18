@@ -19,7 +19,7 @@ import {
 import { AIProviderError } from "../core/ai/AIProvider";
 import * as store from "../core/storage/db";
 import { buildItemCatalog, buildResume } from "../core/tailor/buildResume";
-import { isPhoto } from "../core/photo";
+import { isPhoto, photoFor } from "../core/photo";
 import { withPoint } from "../core/restore";
 import { applyProposals, withAutoAcceptance } from "../core/tailor/proposals";
 import { supportedKeywords } from "../core/tailor/evidence";
@@ -87,6 +87,8 @@ interface AppState {
   saveProfile(p: Profile): Promise<void>;
   /** Use the Base photo in this profile's CV or not; also updates the CV under review. */
   setProfilePhoto(profileId: string, on: boolean): Promise<void>;
+  /** Which saved photo this profile's CV carries; undefined goes back to the default. */
+  setProfilePhotoId(profileId: string, photoId: string | undefined): Promise<void>;
   removeProfile(profileId: string): Promise<void>;
   selectProfile(profileId: string): Promise<void>;
   setSettings(s: Settings): Promise<void>;
@@ -183,6 +185,20 @@ export const useApp = create<AppState>()(immer((set, get) => {
 
   const activeProfile = (): Profile | undefined =>
     get().profiles.find((p) => p.id === get().selectedProfileId);
+
+  /** The CV under review carries the photo its profile asks for, or none. */
+  const syncSnapshotPhoto = (profileId: string) => {
+    const profile = get().profiles.find((p) => p.id === profileId);
+    if (!profile) return;
+    const photo = photoFor(get().base.personal, profile);
+    const on = profile.showPhoto !== false && isPhoto(photo);
+    set((s) => {
+      for (const snap of [s.session.baseSnapshot, s.session.finalSnapshot]) {
+        if (!snap) continue;
+        if (on) snap.photo = photo; else delete snap.photo;
+      }
+    });
+  };
 
   return {
     ready: false,
@@ -289,14 +305,14 @@ export const useApp = create<AppState>()(immer((set, get) => {
       const profile = get().profiles.find((p) => p.id === profileId);
       if (!profile) return;
       await get().saveProfile({ ...profile, showPhoto: on, updatedAt: Date.now() });
-      set((s) => {
-        const photo = s.base.personal.photo;
-        for (const snap of [s.session.baseSnapshot, s.session.finalSnapshot]) {
-          if (!snap) continue;
-          if (on && isPhoto(photo)) snap.photo = photo;
-          else delete snap.photo;
-        }
-      });
+      syncSnapshotPhoto(profileId);
+    },
+
+    async setProfilePhotoId(profileId, photoId) {
+      const profile = get().profiles.find((p) => p.id === profileId);
+      if (!profile) return;
+      await get().saveProfile({ ...profile, photoId, updatedAt: Date.now() });
+      syncSnapshotPhoto(profileId);
     },
 
     async removeProfile(profileId) {

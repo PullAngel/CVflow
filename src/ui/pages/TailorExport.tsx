@@ -1,3 +1,4 @@
+import { photoBank } from "../../core/photo";
 import { useState } from "react";
 import { useApp } from "../../state/store";
 import { Field } from "../components/shared";
@@ -24,6 +25,8 @@ export function ExportStep({ onBack }: { onBack: () => void }) {
   const updateSessionJob = useApp((st) => st.updateSessionJob);
   const hasPhoto = useApp((st) => Boolean(st.base.personal.photo));
   const setProfilePhoto = useApp((st) => st.setProfilePhoto);
+  const setProfilePhotoId = useApp((st) => st.setProfilePhotoId);
+  const personal = useApp((st) => st.base.personal);
   const saveCurrentVersion = useApp((st) => st.saveCurrentVersion);
 
   /**
@@ -103,6 +106,20 @@ export function ExportStep({ onBack }: { onBack: () => void }) {
             <input type="checkbox" checked={Boolean(s.photo)} onChange={(e) => void setProfilePhoto(profile.id, e.target.checked)} />
             <span>Incluir mi foto en el CV (PDF y DOCX) <span className="muted small">· se recuerda para el perfil «{profile.name}»</span></span>
           </label>
+        )}
+        {hasPhoto && s.photo && photoBank(personal).length > 1 && (
+          <div style={{ marginBottom: 10 }}>
+            <span className="muted small">Foto de este perfil</span>
+            <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
+              {photoBank(personal).map((ph) => (
+                <button key={ph.id} type="button" className="btn ghost" aria-pressed={ph.data === s.photo}
+                  title={ph.name || "Foto"} style={{ padding: 2, outline: ph.data === s.photo ? "2px solid var(--accent, #1f4e79)" : "none" }}
+                  onClick={() => void setProfilePhotoId(profile.id, ph.data === personal.photo ? undefined : ph.id)}>
+                  <img src={ph.data} alt={ph.name || "Foto"} width={48} height={48} style={{ borderRadius: 6, objectFit: "cover", display: "block" }} />
+                </button>
+              ))}
+            </div>
+          </div>
         )}
         <div className="row">
           <button className="btn primary" onClick={() => void exportAs("pdf")}>PDF</button>

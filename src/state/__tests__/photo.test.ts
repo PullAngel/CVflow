@@ -5,7 +5,8 @@ import { useMemoryStorage } from "../../core/storage/db";
 import { buildDemoBase, buildDemoProfiles } from "../../core/demo/demoData";
 import { buildResume } from "../../core/tailor/buildResume";
 import { PersonalInfoSchema } from "../../core/domain/model";
-import { PNG } from "../../core/__tests__/fixtures";
+import { PNG, pngOf } from "../../core/__tests__/fixtures";
+import { addPhoto, photoBank } from "../../core/photo";
 
 const setup = async () => {
   useMemoryStorage();
@@ -36,6 +37,20 @@ describe("foto por perfil", () => {
     const profile = await setup();
     await useApp.getState().setProfilePhoto(profile.id, false);
     await useApp.getState().setProfilePhoto(profile.id, true);
+    expect(useApp.getState().session.finalSnapshot?.photo).toBe(PNG);
+  });
+});
+
+describe("foto elegida por perfil", () => {
+  it("cambiarla actualiza el CV en revisión y se recuerda en el perfil", async () => {
+    const profile = await setup();
+    const other = pngOf(70, 70, [0, 0, 200]);
+    await useApp.getState().setBase({ ...useApp.getState().base, personal: addPhoto(useApp.getState().base.personal, other, "Otra") });
+    const id = photoBank(useApp.getState().base.personal).find((p) => p.data === other)!.id;
+    await useApp.getState().setProfilePhotoId(profile.id, id);
+    expect(useApp.getState().session.finalSnapshot?.photo).toBe(other);
+    expect(useApp.getState().profiles.find((p) => p.id === profile.id)?.photoId).toBe(id);
+    await useApp.getState().setProfilePhotoId(profile.id, undefined);
     expect(useApp.getState().session.finalSnapshot?.photo).toBe(PNG);
   });
 });

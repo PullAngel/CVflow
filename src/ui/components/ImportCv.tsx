@@ -48,7 +48,8 @@ export function ImportCv({ onClose, onImported, onOpenSettings }: {
   const [foundPhoto, setFoundPhoto] = useState<string | null>(null);
   const hadPhoto = useApp((s) => Boolean(s.base.personal.photo));
   const [usePhoto, setUsePhoto] = useState<boolean | null>(null);
-  const takePhoto = usePhoto ?? !hadPhoto;
+  // The CV's photo is kept in the bank; it only becomes the default when there is none yet.
+  const takePhoto = usePhoto ?? true;
   const replacePersonal = usePersonal ?? (demo || noEmail);
 
   const aiReady = isAIReady(settings);
@@ -93,7 +94,7 @@ export function ImportCv({ onClose, onImported, onOpenSettings }: {
     const { base: current, profiles, setBase, saveProfile, savePoint } = useApp.getState();
     await savePoint("Antes de importar un CV");
     const base = demo && removeDemo ? stripDemoData(current) : current;
-    await setBase(mergeImport(base, draft, ticked, { replacePersonal, photo: foundPhoto && takePhoto ? foundPhoto : undefined }));
+    await setBase(mergeImport(base, draft, ticked, { replacePersonal, photo: foundPhoto && takePhoto ? foundPhoto : undefined, photoAsDefault: !hadPhoto }));
     // A profile is the other thing needed to tailor; create one so the next
     // step is pasting a job posting.
     if (!profiles.length) {
@@ -199,9 +200,9 @@ export function ImportCv({ onClose, onImported, onOpenSettings }: {
               <input type="checkbox" checked={takePhoto} onChange={() => setUsePhoto(!takePhoto)} />
               <img src={foundPhoto} alt="Foto encontrada en tu CV" width={48} height={48} style={{ borderRadius: 6, objectFit: "cover" }} />
               <span>
-                <b>Usar la foto de este CV</b>
+                <b>Guardar la foto de este CV en mi banco de fotos</b>
                 <span className="import-detail muted small">
-                  {hadPhoto ? "Reemplaza la que ya tienes. " : ""}La encontré en el archivo, se queda en tu dispositivo y nunca se envía a la IA.
+                  {hadPhoto ? "Tu foto actual no cambia: la nueva queda guardada para que la elijas cuando quieras. " : "Será tu foto predeterminada. "}La encontré en el archivo, se queda en tu dispositivo y nunca se envía a la IA.
                 </span>
               </span>
             </label>

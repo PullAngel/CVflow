@@ -1,5 +1,5 @@
 /** Turning a picture into the small square JPEG the Base keeps. Needs a canvas, so it lives here and not in core. */
-import { PHOTO_SIDE, fitSquare, isPhoto, pickPhotoCandidate } from "../core/photo";
+import { PHOTO_SIDE, cropSquare, fitSquare, isPhoto, pickPhotoCandidate } from "../core/photo";
 import { pdfPhoto } from "../core/import/pdfImages";
 import { docxImages } from "../core/import/docxText";
 
@@ -11,6 +11,30 @@ function toJpeg(source: CanvasImageSource, width: number, height: number): strin
   ctx.fillStyle = "#fff"; // a transparent picture would turn black as JPEG
   ctx.fillRect(0, 0, PHOTO_SIDE, PHOTO_SIDE);
   ctx.drawImage(source, sx, sy, side, side, 0, 0, PHOTO_SIDE, PHOTO_SIDE);
+  const url = canvas.toDataURL("image/jpeg", 0.82);
+  if (!isPhoto(url)) throw new Error("No pude preparar esa imagen. Prueba con otra foto.");
+  return url;
+}
+
+/** The picture to crop. Throws a readable message when the file is not one. */
+export async function openImage(file: Blob): Promise<ImageBitmap> {
+  try { return await createImageBitmap(file); } catch { throw new Error("Ese archivo no es una imagen que pueda leer. Usa JPG, PNG o WebP."); }
+}
+
+/** Draws the square the person chose, at any size: the preview and the saved photo use the same cut. */
+export function drawCrop(target: HTMLCanvasElement, bitmap: ImageBitmap, crop: { zoom: number; x: number; y: number }, size: number): void {
+  const { sx, sy, side } = cropSquare({ width: bitmap.width, height: bitmap.height, ...crop });
+  target.width = target.height = size;
+  const ctx = target.getContext("2d")!;
+  ctx.fillStyle = "#fff"; // a transparent picture would turn black as JPEG
+  ctx.fillRect(0, 0, size, size);
+  ctx.drawImage(bitmap, sx, sy, side, side, 0, 0, size, size);
+}
+
+/** The chosen cut as the small JPEG the Base keeps. */
+export function cropToPhoto(bitmap: ImageBitmap, crop: { zoom: number; x: number; y: number }): string {
+  const canvas = document.createElement("canvas");
+  drawCrop(canvas, bitmap, crop, PHOTO_SIDE);
   const url = canvas.toDataURL("image/jpeg", 0.82);
   if (!isPhoto(url)) throw new Error("No pude preparar esa imagen. Prueba con otra foto.");
   return url;

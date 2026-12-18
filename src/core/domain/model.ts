@@ -28,6 +28,16 @@ export const LinkSchema = z.object({
   kind: z.enum(["linkedin", "github", "portfolio", "website", "other"]).default("other"),
 });
 
+/** One saved photo. The Base keeps several; one of them is the default. */
+export const BankPhotoSchema = z.object({
+  id: z.string(),
+  /** Small JPEG as a data URL. */
+  data: z.string(),
+  /** What the person calls it: "Formal", "Para LinkedIn". */
+  name: z.string().default(""),
+  createdAt: z.number().default(0),
+});
+
 export const PersonalInfoSchema = z.object({
   fullName: z.string().default(""),
   headline: z.string().default(""),        // e.g. "QA Engineer · SQL · Automation"
@@ -38,6 +48,8 @@ export const PersonalInfoSchema = z.object({
   links: z.array(LinkSchema).default([]),
   /** Small JPEG as a data URL. Stays on the device: only the exported CV carries it. */
   photo: z.string().default(""),
+  /** Every photo the person saved, the default included. Absent in a Base older than the bank. */
+  photos: z.array(BankPhotoSchema).default([]),
 });
 
 export const AchievementSchema = z.object({
@@ -213,6 +225,8 @@ export const ProfileSchema = z.object({
   overrides: z.array(ItemOverrideSchema).default([]),
   /** Put the Base photo in this profile's CV. Absent means yes. */
   showPhoto: z.boolean().optional(),
+  /** Which saved photo this profile uses. Absent means the Base's default. */
+  photoId: z.string().optional(),
   createdAt: z.number(),
   updatedAt: z.number(),
 });
@@ -523,6 +537,7 @@ export const BackupSchema = z.object({
 /* ---------------------------------- Types --------------------------------- */
 
 export type Link = z.infer<typeof LinkSchema>;
+export type BankPhoto = z.infer<typeof BankPhotoSchema>;
 export type PersonalInfo = z.infer<typeof PersonalInfoSchema>;
 export type Achievement = z.infer<typeof AchievementSchema>;
 export type Experience = z.infer<typeof ExperienceSchema>;

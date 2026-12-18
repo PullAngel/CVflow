@@ -10,7 +10,7 @@ import type {
   SectionId, SnapshotItem, SnapshotSection, Education, Skill,
 } from "../domain/model";
 import { SectionIdSchema } from "../domain/model";
-import { isPhoto } from "../photo";
+import { isPhoto, photoFor } from "../photo";
 import { formatMonthYear, formatPeriod } from "./dates";
 
 const TITLES: Record<"es" | "en", Record<SectionId, string>> = {
@@ -257,6 +257,6 @@ export function buildResume(base: ProfessionalBase, profile: Profile): ResumeSna
     links: p.links,
     sections,
     atsKeywords: [],
-    ...(profile.showPhoto !== false && isPhoto(p.photo) ? { photo: p.photo } : {}),
+    ...(profile.showPhoto !== false && isPhoto(photoFor(p, profile)) ? { photo: photoFor(p, profile) } : {}),
   };
 }
