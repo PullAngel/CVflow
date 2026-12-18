@@ -24,6 +24,7 @@ import { buildResume } from "../tailor/buildResume";
 import { fitFor } from "../triage/triage";
 import { isCurrent } from "../offer/expiry";
 import { DEFAULT_FILTERS, type SearchFilters } from "./filters";
+import { siteName, type SearchSource } from "./sources";
 
 export interface SearchAngle {
   profileId: string;
@@ -73,8 +74,16 @@ export function distinctAngles(angles: SearchAngle[]): SearchAngle[] {
 
 const MODES = { remote: "remoto", hybrid: "híbrido", onsite: "presencial" } as const;
 
+/** The search terms the person could paste in any engine: role and top skills, or the keywords. */
+export function searchTerms(angles: SearchAngle[], filters: SearchFilters): string {
+  if (filters.keywords.trim()) return filters.keywords.trim();
+  const a = angles[0];
+  return a ? [a.title, ...a.skills.slice(0, 2)].filter(Boolean).join(" ") : "";
+}
+
 export function buildSearchPrompt(
   angles: SearchAngle[], prefs: Preferences, filters: SearchFilters = DEFAULT_FILTERS, now = Date.now(),
+  source?: SearchSource,
 ): AIMessage[] {
   // What was ticked for this search wins over the standing preference.
   const modes = (filters.modes.length ? filters.modes : prefs.modes).map((m) => MODES[m]).join(" o ");
@@ -86,7 +95,8 @@ export function buildSearchPrompt(
     {
       role: "system",
       content: `Buscas ofertas de trabajo vigentes en la web para una persona, a partir de los perfiles que se te dan.
-- Busca avisos reales y recientes en portales de empleo (por ejemplo LinkedIn Empleos, Bumeran, ZonaJobs, Computrabajo, Indeed, GetOnBrd y Glassdoor) y en las páginas de empleo de las propias empresas.
+- ${source ? source.where : "Busca avisos reales y recientes en portales de empleo (por ejemplo LinkedIn Empleos, Bumeran, ZonaJobs, Computrabajo, Indeed, GetOnBrd y Glassdoor) y en las páginas de empleo de las propias empresas."}
+- Haz varias búsquedas con distintas palabras (el puesto, sus sinónimos en español e inglés, las habilidades principales) antes de responder.
 - Hoy es ${day}. Solo sirven avisos VIGENTES: que sigan recibiendo postulaciones hoy y publicados en los últimos ${filters.maxAge} días.
 - Descarta los avisos que digan cerrado, vencido, finalizado, pausado, "ya no acepta postulaciones" o "no longer accepting applications", y los que no muestren fecha de publicación.
 - "postedAt" es la fecha de publicación que muestra el aviso (AAAA-MM-DD; si dice "hace 3 días", calcúlala). "status" es "open" solo si el aviso muestra que sigue abierto; "closed" si dice que cerró; si no, "unknown".
@@ -126,16 +136,68 @@ export interface FoundJob {
   bestProfileId: string;
   bestProfileName: string;
   score: number | null;
+  /** The site it was seen on («LinkedIn», «Bumeran»…). Absent in searches saved before sources existed. */
+  source?: string;
+  /** The same posting seen on other sites. */
+  alsoAt?: { source: string; url: string }[];
 }
 
+/**
+ * Parameters that name the posting itself. Some portals put the id in the
+ * query (Indeed's `jk`, LinkedIn's `currentJobId`): dropping every parameter
+ * made all their postings the same page.
+ */
+const ID_PARAMS = new Set(["jk", "vjk", "jl", "jobid", "job_id", "currentjobid", "id", "gh_jid"]);
+
 /** Same page, whatever the tracking parameters or the trailing slash. */
-function pageKey(url: string): string {
+export function pageKey(url: string): string {
   try {
     const u = new URL(url);
-    return `${u.hostname.toLowerCase()}${u.pathname.replace(/\/+$/, "")}`;
+    const ids = [...u.searchParams.entries()]
+      .filter(([k]) => ID_PARAMS.has(k.toLowerCase()))
+      .map(([k, v]) => `${k.toLowerCase()}=${v}`)
+      .sort();
+    const host = u.hostname.toLowerCase().replace(/^www\./, "");
+    return `${host}${u.pathname.replace(/\/+$/, "")}${ids.length ? `?${ids.join("&")}` : ""}`;
   } catch {
     return "";
   }
+}
+
+/** Title and company without accents, case or punctuation: the same posting on two portals. */
+function postingKey(job: Pick<FoundJob, "title" | "company">): string {
+  const norm = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase()
+    .replace(/\(.*?\)/g, " ").replace(/[^a-z0-9]+/g, " ").trim();
+  const company = norm(job.company).replace(/\b(s ?a|s ?r ?l|s ?a ?s|inc|llc|ltd)\b/g, "").trim();
+  return company ? `${norm(job.title)}|${company}` : "";
+}
+
+/**
+ * Join what several searches found. A posting seen on two sites is shown once,
+ * with the other links kept, and the list is sorted by fit again.
+ */
+export function mergeFound(results: { jobs: FoundJob[]; hidden: number }[]): { jobs: FoundJob[]; hidden: number } {
+  const kept: FoundJob[] = [];
+  const byPage = new Map<string, FoundJob>();
+  const byPosting = new Map<string, FoundJob>();
+  for (const job of results.flatMap((r) => r.jobs)) {
+    const page = pageKey(job.url);
+    const posting = postingKey(job);
+    const same = byPage.get(page) ?? (posting ? byPosting.get(posting) : undefined);
+    if (same) {
+      const seenHere = same.url === job.url || (same.alsoAt ?? []).some((a) => a.url === job.url) || pageKey(same.url) === page;
+      if (!seenHere) same.alsoAt = [...(same.alsoAt ?? []), { source: job.source ?? siteName(job.url), url: job.url }];
+      continue;
+    }
+    const copy = { ...job, alsoAt: [...(job.alsoAt ?? [])] };
+    kept.push(copy);
+    byPage.set(page, copy);
+    if (posting) byPosting.set(posting, copy);
+  }
+  return {
+    jobs: kept.sort((a, b) => (b.score ?? -1) - (a.score ?? -1)),
+    hidden: results.reduce((n, r) => n + r.hidden, 0),
+  };
 }
 
 /** A model sometimes answers null for a field; treat it as absent. */
@@ -173,6 +235,7 @@ export function parseFound(
     jobs.push({
       title: f.title, company: f.company, url: f.url, summary: f.why, postedAt: f.postedAt, status: f.status,
       bestProfileId: best.profile?.id ?? "", bestProfileName: best.profile?.name ?? "", score: best.score,
+      source: siteName(f.url),
     });
   }
   return { jobs: jobs.sort((a, b) => (b.score ?? -1) - (a.score ?? -1)), hidden };

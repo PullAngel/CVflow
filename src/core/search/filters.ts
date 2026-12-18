@@ -1,3 +1,5 @@
+import type { SearchSourceId } from "./sources";
+
 /** What the person narrows a search to. Kept apart from the profiles: it changes every time. */
 export interface SearchFilters {
   /** Profiles to search by; none ticked means all of them. */
@@ -8,9 +10,13 @@ export interface SearchFilters {
   level: string;
   /** Oldest posting shown, in days. */
   maxAge: number;
+  /** Where to look; none ticked means everywhere. */
+  sources: SearchSourceId[];
 }
 
-export const DEFAULT_FILTERS: SearchFilters = { profileIds: [], keywords: "", location: "", modes: [], level: "", maxAge: 30 };
+export const DEFAULT_FILTERS: SearchFilters = { profileIds: [], keywords: "", location: "", modes: [], level: "", maxAge: 30, sources: [] };
+
+const SOURCE_IDS: SearchSourceId[] = ["linkedin", "portales", "internacionales", "web"];
 
 export const LEVELS = ["", "Trainee", "Junior", "Semi senior", "Senior", "Líder o gerente"];
 export const MAX_AGES: [number, string][] = [[7, "Hasta 7 días"], [15, "Hasta 15 días"], [30, "Hasta 30 días"]];
@@ -27,6 +33,7 @@ export function readFilters(stored: unknown): SearchFilters {
     modes: Array.isArray(s.modes) ? s.modes.filter((m): m is SearchFilters["modes"][number] => m === "remote" || m === "hybrid" || m === "onsite") : [],
     level: LEVELS.includes(text(s.level)) ? text(s.level) : "",
     maxAge: MAX_AGES.some(([n]) => n === s.maxAge) ? (s.maxAge as number) : DEFAULT_FILTERS.maxAge,
+    sources: Array.isArray(s.sources) ? s.sources.filter((x): x is SearchSourceId => SOURCE_IDS.includes(x as SearchSourceId)) : [],
   };
 }
 

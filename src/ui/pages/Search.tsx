@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import { useApp } from "../../state/store";
-import { distinctAngles, pickAngles, searchAngles } from "../../core/search/reverseSearch";
+import { distinctAngles, pickAngles, searchAngles, searchTerms } from "../../core/search/reverseSearch";
+import { engineLinks, pickSources, SEARCH_SOURCES } from "../../core/search/sources";
 import { filtersLine, LEVELS, MAX_AGES } from "../../core/search/filters";
 import { hiddenLabel, postedLabel } from "../../core/offer/expiry";
 
@@ -21,7 +22,9 @@ export function SearchPage({ onAdapt }: { onAdapt: () => void }) {
     [base, profiles, filters],
   );
   const canSearch = angles.length > 0 || filters.keywords.trim() !== "";
-  const toggle = <K extends "profileIds" | "modes">(key: K, value: (typeof filters)[K][number]) => {
+  const chosen = pickSources(filters.sources);
+  const links = engineLinks(searchTerms(angles, filters), filters.location);
+  const toggle = <K extends "profileIds" | "modes" | "sources">(key: K, value: (typeof filters)[K][number]) => {
     const list = filters[key] as string[];
     setFilters({ [key]: list.includes(value) ? list.filter((x) => x !== value) : [...list, value] } as never);
   };
@@ -83,6 +86,20 @@ export function SearchPage({ onAdapt }: { onAdapt: () => void }) {
               ))}
             </div>
           </fieldset>
+          <fieldset style={{ border: 0, padding: 0, margin: 0 }}>
+            <legend className="small">Dónde buscar (si no marcas ninguno, en todos)</legend>
+            <div className="row" style={{ flexWrap: "wrap" }}>
+              {SEARCH_SOURCES.map((src) => (
+                <label key={src.id} className="row small" style={{ cursor: "pointer" }}>
+                  <input type="checkbox" style={{ width: "auto" }} checked={filters.sources.includes(src.id)} onChange={() => toggle("sources", src.id)} />
+                  {src.label}
+                </label>
+              ))}
+            </div>
+            <p className="muted small">
+              Cada grupo es una búsqueda aparte, al mismo tiempo: más grupos encuentran más avisos, pero tardan y gastan más de tu plan.
+            </p>
+          </fieldset>
         </div>
       </div>
 
@@ -106,7 +123,7 @@ export function SearchPage({ onAdapt }: { onAdapt: () => void }) {
         )}
         <p className="muted small">
           Solo rol, habilidades y nivel, más lo que escribas arriba (palabras clave, ubicación). No salen tu nombre, contacto, empresas ni estudios. Usa Sonnet y la
-          búsqueda web, que gastan más de tu plan que el resto de la app.
+          búsqueda web, que gastan más de tu plan que el resto de la app: {chosen.length === 1 ? "1 búsqueda" : `${chosen.length} búsquedas`} ({chosen.map((c) => c.label).join(" · ")}).
         </p>
         {search.busy ? (
           <div className="row">
@@ -120,6 +137,19 @@ export function SearchPage({ onAdapt }: { onAdapt: () => void }) {
           </button>
         )}
         {search.error && <p className="error" role="alert">{search.error}</p>}
+        {!search.busy && search.failed?.length > 0 && (
+          <p className="warning small" role="note">
+            No respondió: {search.failed.join(", ")}. Lo demás sí se buscó; puedes buscar de nuevo solo ahí.
+          </p>
+        )}
+        {links.length > 0 && (
+          <p className="muted small">
+            La misma búsqueda en tu navegador (la app no puede consultar Google ni DuckDuckGo directamente):{" "}
+            {links.map((l, i) => (
+              <span key={l.label}>{i > 0 && " · "}<a href={l.url} target="_blank" rel="noreferrer">{l.label}</a></span>
+            ))}
+          </p>
+        )}
       </div>
 
       {search.at > 0 && !search.busy && search.jobs.length === 0 && !search.error && (
@@ -132,7 +162,9 @@ export function SearchPage({ onAdapt }: { onAdapt: () => void }) {
             <b>{job.title}</b>
             {job.score !== null && <span className="chip">{job.score}% con «{job.bestProfileName}»</span>}
           </div>
-          {job.company && <div className="muted small">{job.company}</div>}
+          {(job.company || job.source) && (
+            <div className="muted small">{[job.company, job.source && `visto en ${job.source}`].filter(Boolean).join(" · ")}</div>
+          )}
           {postedLabel(job) && <div className="muted small">{postedLabel(job)}</div>}
           {job.summary && <p className="small">{job.summary}</p>}
           <div className="row">
@@ -140,6 +172,9 @@ export function SearchPage({ onAdapt }: { onAdapt: () => void }) {
             {job.url.startsWith("https://") && (
               <a href={job.url} target="_blank" rel="noreferrer">Ver el aviso</a>
             )}
+            {(job.alsoAt ?? []).filter((a) => a.url.startsWith("https://")).map((a) => (
+              <a key={a.url} href={a.url} target="_blank" rel="noreferrer" className="small">También en {a.source}</a>
+            ))}
           </div>
         </div>
       ))}

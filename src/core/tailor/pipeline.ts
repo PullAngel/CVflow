@@ -35,11 +35,12 @@ import {
 } from "../ai/responseSchemas";
 import { buildItemCatalog } from "./buildResume";
 import {
-  buildSearchPrompt, distinctAngles, parseFound, pickAngles, searchAngles, type FoundJob,
+  buildSearchPrompt, distinctAngles, mergeFound, parseFound, pickAngles, searchAngles, type FoundJob,
 } from "../search/reverseSearch";
 import { reviewPrompt, reviewRows } from "../applications/applications";
 import type { Application } from "../domain/model";
 import type { SearchFilters } from "../search/filters";
+import { pickSources } from "../search/sources";
 import { buildLinkPrompt, buildPhotoPrompt, parseOffer, verifyLinkRead, type LinkRead, type OfferRead } from "../offer/reader";
 import { validateProposals, type ItemCatalog, type ValidationResult } from "./proposals";
 import {
@@ -246,22 +247,34 @@ export async function judgeDuplicates(
 export async function searchJobs(
   base: ProfessionalBase, profiles: Profile[], preferences: Preferences,
   settings: Settings, filters: SearchFilters, signal?: AbortSignal,
-): Promise<{ jobs: FoundJob[]; hidden: number }> {
+): Promise<{ jobs: FoundJob[]; hidden: number; failed: string[] }> {
   const cfg = providerConfig(settings);
   const angles = pickAngles(distinctAngles(searchAngles(base, profiles)), filters);
   // Keywords alone are enough to search when no profile applies.
-  if (!angles.length && !filters.keywords.trim()) return { jobs: [], hidden: 0 };
-  const res = await cfg.provider.complete(
-    { messages: buildSearchPrompt(angles, preferences, filters), json: true, temperature: 0.3, signal, effort: "deep", web: true },
-    { apiKey: cfg.apiKey, model: cfg.model },
-  );
-  let raw: unknown;
-  try {
-    raw = extractJson(res.text);
-  } catch (e) {
-    throw new AIProviderError("La búsqueda no devolvió la lista en el formato esperado. Intenta de nuevo.", "format", e);
-  }
-  return parseFound(raw, res.sources ?? [], base, profiles, { maxAge: filters.maxAge });
+  if (!angles.length && !filters.keywords.trim()) return { jobs: [], hidden: 0, failed: [] };
+  const sources = pickSources(filters.sources ?? []);
+
+  // One search per group of sites, side by side: a slow or failing portal
+  // costs its own results, not everyone else's.
+  const settled = await Promise.allSettled(sources.map(async (source) => {
+    const res = await cfg.provider.complete(
+      { messages: buildSearchPrompt(angles, preferences, filters, Date.now(), source), json: true, temperature: 0.3, signal, effort: "deep", web: true },
+      { apiKey: cfg.apiKey, model: cfg.model },
+    );
+    let raw: unknown;
+    try {
+      raw = extractJson(res.text);
+    } catch (e) {
+      throw new AIProviderError("La búsqueda no devolvió la lista en el formato esperado. Intenta de nuevo.", "format", e);
+    }
+    return parseFound(raw, res.sources ?? [], base, profiles, { maxAge: filters.maxAge });
+  }));
+
+  const ok = settled.flatMap((r) => (r.status === "fulfilled" ? [r.value] : []));
+  const failed = sources.filter((_, i) => settled[i].status === "rejected").map((s) => s.label);
+  // Nothing came back: report the first error as the search's own.
+  if (!ok.length) throw (settled.find((r) => r.status === "rejected") as PromiseRejectedResult).reason;
+  return { ...mergeFound(ok), failed };
 }
 
 /**

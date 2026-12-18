@@ -133,7 +133,7 @@ interface AppState {
   /** Note a job as "preparando" if it is not there yet; keeps the résumé copy of the current session. */
   trackApplication(job: { company?: string; role?: string; url?: string; profileName?: string }): Promise<Application | undefined>;
   /** Reverse search results; kept here so switching tabs does not repeat a costly search. */
-  search: { busy: boolean; error: string; jobs: FoundJob[]; at: number; hidden: number };
+  search: { busy: boolean; error: string; jobs: FoundJob[]; at: number; hidden: number; failed: string[] };
   /** What the search is narrowed to; remembered between visits. */
   searchFilters: SearchFilters;
   setSearchFilters(patch: Partial<SearchFilters>): void;
@@ -253,7 +253,7 @@ export const useApp = create<AppState>()(immer((set, get) => {
     settings: SettingsSchema.parse({}),
     kit: defaultKit(),
     restorePoints: [],
-    search: { busy: false, error: "", jobs: [], at: 0, hidden: 0 },
+    search: { busy: false, error: "", jobs: [], at: 0, hidden: 0, failed: [] },
     searchFilters: loadFilters(),
     setSearchFilters(patch) {
       const next = readFilters({ ...get().searchFilters, ...patch });
@@ -432,8 +432,8 @@ export const useApp = create<AppState>()(immer((set, get) => {
       userCancelled = false;
       set((s) => { s.search.busy = true; s.search.error = ""; });
       try {
-        const { jobs, hidden } = await searchJobs(base, profiles, kit.preferences, settings, get().searchFilters, controller.signal);
-        set((s) => { s.search = { busy: false, error: "", jobs, at: Date.now(), hidden }; });
+        const { jobs, hidden, failed } = await searchJobs(base, profiles, kit.preferences, settings, get().searchFilters, controller.signal);
+        set((s) => { s.search = { busy: false, error: "", jobs, at: Date.now(), hidden, failed }; });
       } catch (e) {
         const error = await aiFail(e);
         set((s) => { s.search.busy = false; s.search.error = error; });
