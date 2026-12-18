@@ -3,6 +3,7 @@ import { ask } from "../dialog";
 import { useApp } from "../../state/store";
 import { Field, ListField, Modal, splitList } from "../components/shared";
 import { ImportCv } from "../components/ImportCv";
+import { ImportUndo } from "../components/ImportUndo";
 import { PhotoBank } from "../components/PhotoBank";
 import { Completeness } from "../components/Completeness";
 import { LimitsEditor } from "../components/Triage";
@@ -29,24 +30,13 @@ export function BasePage({ startImport, onImportClosed, onOpenSettings }: {
 }) {
   const [importing, setImporting] = useState(startImport);
   const [imports, setImports] = useState(0);
-  const [imported, setImported] = useState("");
   const base = useApp((s) => s.base);
   const setBase = useApp((s) => s.setBase);
   const profiles = useApp((s) => s.profiles);
   const saveProfile = useApp((s) => s.saveProfile);
   const [pending, setPending] = useState<Pending | null>(null);
 
-  const restorePoints = useApp((s) => s.restorePoints);
-  const restoreFromPoint = useApp((s) => s.restoreFromPoint);
-  /** The copy made just before the import is the newest one. */
-  const undoImport = async () => {
-    const point = restorePoints[0];
-    if (!point) return;
-    if (!(await ask("Vuelves a como estaba antes de importar el CV. Lo que cambiaste después también se deshace, pero queda guardado como un punto en Ajustes. ¿Continuar?"))) return;
-    await restoreFromPoint(point.id);
-    setImports((n) => n + 1);
-    setImported("");
-  };
+  const describeLastImport = useApp((s) => s.describeLastImport);
 
   const save = (patch: Partial<ProfessionalBase>) => void setBase({ ...base, ...patch });
 
@@ -63,12 +53,8 @@ export function BasePage({ startImport, onImportClosed, onOpenSettings }: {
       </div>
       <p className="muted small">Tu única fuente de verdad. Todos los perfiles, CVs y cartas se generan desde aquí. Se guarda solo en este dispositivo.</p>
 
-      {imported && (
-        <div className="notice" role="status">
-          {imported}{" "}
-          <button className="btn" onClick={() => void undoImport()}>Deshacer</button>
-        </div>
-      )}
+      {/* The list fields hold their own text, so they must remount after an undo. */}
+      <ImportUndo onUndone={() => setImports((n) => n + 1)} />
       {importing && (
         <ImportCv
           onClose={() => { setImporting(false); onImportClosed(); }}
@@ -78,7 +64,7 @@ export function BasePage({ startImport, onImportClosed, onOpenSettings }: {
             onImportClosed();
             // The list fields hold their own text, so they must remount.
             setImports((n) => n + 1);
-            setImported(`Listo: ${added} nuevas${merged ? ` y ${merged} completadas` : ""}${profileName ? `, en el perfil «${profileName}»` : ""}. Revísalas y después pega una oferta en Adaptar.`);
+            describeLastImport(`Listo: ${added} nuevas${merged ? ` y ${merged} completadas` : ""}${profileName ? `, en el perfil «${profileName}»` : ""}. Revísalas y después pega una oferta en Adaptar.`);
           }}
         />
       )}

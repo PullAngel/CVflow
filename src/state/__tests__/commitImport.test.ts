@@ -52,3 +52,28 @@ describe("guardar una importación", () => {
     expect(useApp.getState().profiles.find((p) => p.id === chosen)!.overrides.some((o) => !o.include)).toBe(false);
   });
 });
+
+describe("deshacer la última importación", () => {
+  it("queda en el store con su punto, sobrevive al cambio de pestaña y deshace ese punto", async () => {
+    await run(() => ({ kind: "general" }));
+    let st = useApp.getState();
+    const pointId = st.lastImport?.pointId;
+    expect(pointId).toBe(st.restorePoints[0].id);
+    st.describeLastImport("Listo: 1 nueva.");
+    // A newer point (photo, demo...) must not make undo restore the wrong copy.
+    await st.savePoint("Otro cambio después");
+    st = useApp.getState();
+    expect(st.lastImport?.message).toBe("Listo: 1 nueva.");
+    await st.undoLastImport();
+    st = useApp.getState();
+    expect(st.lastImport).toBeNull();
+    expect(st.base.experiences.some((e) => e.company === "Globex")).toBe(false);
+  });
+
+  it("si se borra su punto, el aviso desaparece", async () => {
+    await run(() => ({ kind: "general" }));
+    const st = useApp.getState();
+    await st.deletePoint(st.lastImport!.pointId);
+    expect(useApp.getState().lastImport).toBeNull();
+  });
+});

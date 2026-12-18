@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { ask } from "../dialog";
 import { ImportCv } from "../components/ImportCv";
+import { ImportUndo } from "../components/ImportUndo";
 import { useApp } from "../../state/store";
 import { Field, ListField, Modal, PaperPreview, splitList } from "../components/shared";
 import { buildResume, orderedSections } from "../../core/tailor/buildResume";
@@ -20,7 +21,7 @@ export function ProfilesPage({ onOpenSettings }: { onOpenSettings: () => void })
   const [editing, setEditing] = useState<Profile | null>(null);
   const [previewing, setPreviewing] = useState<Profile | null>(null);
   const [fromCv, setFromCv] = useState(false);
-  const [made, setMade] = useState("");
+  const describeLastImport = useApp((s) => s.describeLastImport);
 
   const newProfile = () =>
     setEditing(ProfileSchema.parse({ id: id(), name: "", createdAt: Date.now(), updatedAt: Date.now() }));
@@ -34,7 +35,7 @@ export function ProfilesPage({ onOpenSettings }: { onOpenSettings: () => void })
           <button className="btn primary" onClick={newProfile}>+ Nuevo perfil</button>
         </div>
       </div>
-      {made && <div className="notice" role="status">{made}</div>}
+      <ImportUndo />
       <p className="muted small">Un perfil no es un documento: es una configuración sobre tu experiencia. Si la editas, todos los perfiles se actualizan.</p>
 
       {profiles.length === 0 && (
@@ -64,7 +65,7 @@ export function ProfilesPage({ onOpenSettings }: { onOpenSettings: () => void })
 
       {fromCv && (
         <ImportCv startAsNewProfile onOpenSettings={onOpenSettings} onClose={() => setFromCv(false)}
-          onImported={({ added, merged, profileName }) => { setFromCv(false); setMade(`Listo: perfil «${profileName ?? ""}» con ${added} nuevas${merged ? ` y ${merged} completadas` : ""}. Puedes deshacerlo en Ajustes > Puntos de restauración.`); }} />
+          onImported={({ added, merged, profileName }) => { setFromCv(false); describeLastImport(`Listo: perfil «${profileName ?? ""}» con ${added} nuevas${merged ? ` y ${merged} completadas` : ""}.`); }} />
       )}
       {editing && (
         <ProfileEditor

@@ -34,6 +34,22 @@ import { isoDay, trackApplication, withCvCopy } from "../core/applications/appli
 
 export type { TailorStep };
 
+/** The import that the banner offers to undo. */
+export interface LastImport { pointId: string; at: number; message: string }
+
+const LAST_IMPORT_KEY = "cvflow-ultima-importacion";
+const loadLastImport = (): LastImport | null => {
+  try {
+    const v = JSON.parse(localStorage.getItem(LAST_IMPORT_KEY) ?? "null") as LastImport | null;
+    return v && typeof v.pointId === "string" ? v : null;
+  } catch { return null; }
+};
+const saveLastImport = (v: LastImport | null) => {
+  try {
+    if (v) localStorage.setItem(LAST_IMPORT_KEY, JSON.stringify(v)); else localStorage.removeItem(LAST_IMPORT_KEY);
+  } catch { /* the point stays in Ajustes either way */ }
+};
+
 /**
  * Persisted session plus transient runtime flags. `busy` and `error` are
  * intentionally excluded from what gets written to disk: a restored session
@@ -82,8 +98,18 @@ interface AppState {
   setBase(base: ProfessionalBase): Promise<void>;
   /** Save what importing a CV produced: a copy of what was there first, then the Base and every profile it touched. */
   commitImport(result: ImportResult, reason: string): Promise<void>;
-  /** Keep a copy of the Base and the profiles as they are now. */
-  savePoint(reason: string): Promise<void>;
+  /** Keep a copy of the Base and the profiles as they are now; returns its id. */
+  savePoint(reason: string): Promise<string>;
+  /**
+   * The import that can still be undone in one step. Kept in the store, not in
+   * the page that showed it, so changing tabs does not lose the button.
+   */
+  lastImport: LastImport | null;
+  /** What the banner says about the last import. */
+  describeLastImport(message: string): void;
+  /** Go back to the copy taken just before the last import. */
+  undoLastImport(): Promise<void>;
+  dismissLastImport(): void;
   /** Go back to a copy; what is there now is kept as a new point first. */
   restoreFromPoint(pointId: string): Promise<void>;
   deletePoint(pointId: string): Promise<void>;
@@ -250,6 +276,9 @@ export const useApp = create<AppState>()(immer((set, get) => {
         s.selectedProfileId = restorable && saved!.profileId ? saved!.profileId : remembered;
         s.session = restorable ? { ...saved!, busy: false, error: "" } : emptySession();
         s.sessionRestored = Boolean(restorable) && isSessionWorthKeeping(s.session);
+        // The undo survives a reload only while its copy still exists.
+        const lastImport = loadLastImport();
+        s.lastImport = lastImport && restorePoints.some((p) => p.id === lastImport.pointId) ? lastImport : null;
         s.ready = true;
       });
       // A session referencing a profile that no longer exists is unusable.
@@ -262,11 +291,37 @@ export const useApp = create<AppState>()(immer((set, get) => {
     },
 
     async commitImport(result, reason) {
-      await get().savePoint(reason);
+      const pointId = await get().savePoint(reason);
       await get().setBase(result.base);
       const before = new Map(get().profiles.map((p) => [p.id, JSON.stringify(p)]));
       for (const p of result.profiles) if (before.get(p.id) !== JSON.stringify(p)) await get().saveProfile(p);
       if (result.newProfileId) await get().selectProfile(result.newProfileId);
+      const lastImport: LastImport = { pointId, at: Date.now(), message: "" };
+      saveLastImport(lastImport);
+      set((s) => { s.lastImport = lastImport; });
+    },
+
+    lastImport: null,
+
+    describeLastImport(message) {
+      const current = get().lastImport;
+      if (!current) return;
+      const next = { ...current, message };
+      saveLastImport(next);
+      set((s) => { s.lastImport = next; });
+    },
+
+    async undoLastImport() {
+      const current = get().lastImport;
+      if (!current) return;
+      // Cleared first: a second press must not restore twice.
+      get().dismissLastImport();
+      if (get().restorePoints.some((p) => p.id === current.pointId)) await get().restoreFromPoint(current.pointId);
+    },
+
+    dismissLastImport() {
+      saveLastImport(null);
+      set((s) => { s.lastImport = null; });
     },
 
     async savePoint(reason) {
@@ -276,6 +331,7 @@ export const useApp = create<AppState>()(immer((set, get) => {
       }));
       await store.saveRestorePoints(points);
       set((s) => { s.restorePoints = points; });
+      return points[0].id;
     },
 
     async restoreFromPoint(pointId) {
@@ -301,6 +357,7 @@ export const useApp = create<AppState>()(immer((set, get) => {
       const points = get().restorePoints.filter((p) => p.id !== pointId);
       await store.saveRestorePoints(points);
       set((s) => { s.restorePoints = points; });
+      if (get().lastImport?.pointId === pointId) get().dismissLastImport();
     },
 
     async saveProfile(p) {
@@ -421,6 +478,7 @@ export const useApp = create<AppState>()(immer((set, get) => {
         s.session = emptySession();
         s.sessionRestored = false;
       });
+      get().dismissLastImport();
     },
 
     updateSessionJob(patch) {
@@ -728,6 +786,7 @@ export const useApp = create<AppState>()(immer((set, get) => {
           s.session = emptySession();
           s.sessionRestored = false;
         });
+        get().dismissLastImport();
       };
       // With an account copy, it goes too: otherwise it would bring everything back.
       const account = getAccountSync();
