@@ -109,7 +109,7 @@ describe("una búsqueda por grupo", () => {
       const prompt = req.messages[0].content;
       calls.push(prompt);
       if (prompt.includes("SOLO en Indeed")) throw new AIProviderError("límite", "rate-limit");
-      const site = prompt.includes("SOLO en LinkedIn") ? "https://www.linkedin.com/jobs/view/1" : `https://web.test/${calls.length}`;
+      const site = prompt.includes("SOLO en LinkedIn") ? "https://www.linkedin.com/jobs/view/1" : `https://web${calls.length}.test/qa`;
       return {
         text: JSON.stringify([{ title: "QA Analyst", company: "Acme", url: site, why: "QA", postedAt: today, status: "open" }]),
         sources: [{ url: site, title: "" }],
@@ -122,7 +122,7 @@ describe("una búsqueda por grupo", () => {
   it("si un grupo falla, los demás llegan igual y se dice cuál no respondió", async () => {
     expect(getProvider("fake")).toBe(fake);
     const settings = SettingsSchema.parse({ aiProviderId: "fake" });
-    const got = await searchJobs(base, profiles, prefs, settings, { ...DEFAULT_FILTERS, keywords: "QA" });
+    const got = await searchJobs(base, profiles, prefs, settings, { ...DEFAULT_FILTERS, keywords: "QA", deep: true });
     expect(calls).toHaveLength(4);
     expect(got.failed).toEqual(["Indeed, Glassdoor y GetOnBrd"]);
     // LinkedIn, Bumeran… y la web encontraron el mismo puesto de Acme: queda uno solo.

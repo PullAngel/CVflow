@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import { useApp } from "../../state/store";
 import { distinctAngles, pickAngles, searchAngles, searchTerms } from "../../core/search/reverseSearch";
-import { engineLinks, pickSources, SEARCH_SOURCES } from "../../core/search/sources";
+import { engineLinks, NORMAL_SEARCHES, SEARCH_SOURCES, searchBatches } from "../../core/search/sources";
 import { filtersLine, LEVELS, MAX_AGES } from "../../core/search/filters";
 import { hiddenLabel, postedLabel } from "../../core/offer/expiry";
 import { refusedSite } from "../../core/offer/platforms";
@@ -23,7 +23,7 @@ export function SearchPage({ onAdapt }: { onAdapt: () => void }) {
     [base, profiles, filters],
   );
   const canSearch = angles.length > 0 || filters.keywords.trim() !== "";
-  const chosen = pickSources(filters.sources);
+  const chosen = searchBatches(filters.sources, filters.deep);
   const links = engineLinks(searchTerms(angles, filters), filters.location);
   const toggle = <K extends "profileIds" | "modes" | "sources">(key: K, value: (typeof filters)[K][number]) => {
     const list = filters[key] as string[];
@@ -98,9 +98,19 @@ export function SearchPage({ onAdapt }: { onAdapt: () => void }) {
               ))}
             </div>
             <p className="muted small">
-              Cada grupo es una búsqueda aparte, al mismo tiempo: más grupos encuentran más avisos, pero tardan y gastan más de tu plan.
+              Sin búsqueda profunda, los grupos que marques se reparten en {NORMAL_SEARCHES} búsquedas como máximo.
             </p>
           </fieldset>
+          <label className="row small" style={{ cursor: "pointer", alignItems: "flex-start" }}>
+            <input type="checkbox" style={{ width: "auto", marginTop: 3 }} checked={filters.deep} onChange={() => setFilters({ deep: !filters.deep })} />
+            <span>
+              <b>Búsqueda profunda optimizada</b>
+              <br />
+              <span className="warning">
+                Gasta más uso de tu plan: hace una búsqueda aparte por cada grupo (hasta 4 en vez de 2). Encuentra más avisos, pero tarda más.
+              </span>
+            </span>
+          </label>
         </div>
       </div>
 

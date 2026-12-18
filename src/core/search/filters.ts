@@ -12,9 +12,11 @@ export interface SearchFilters {
   maxAge: number;
   /** Where to look; none ticked means everywhere. */
   sources: SearchSourceId[];
+  /** One search per group instead of sharing them among two: finds more, spends more of the plan. */
+  deep: boolean;
 }
 
-export const DEFAULT_FILTERS: SearchFilters = { profileIds: [], keywords: "", location: "", modes: [], level: "", maxAge: 30, sources: [] };
+export const DEFAULT_FILTERS: SearchFilters = { profileIds: [], keywords: "", location: "", modes: [], level: "", maxAge: 30, sources: [], deep: false };
 
 const SOURCE_IDS: SearchSourceId[] = ["linkedin", "portales", "internacionales", "web"];
 
@@ -34,6 +36,7 @@ export function readFilters(stored: unknown): SearchFilters {
     level: LEVELS.includes(text(s.level)) ? text(s.level) : "",
     maxAge: MAX_AGES.some(([n]) => n === s.maxAge) ? (s.maxAge as number) : DEFAULT_FILTERS.maxAge,
     sources: Array.isArray(s.sources) ? s.sources.filter((x): x is SearchSourceId => SOURCE_IDS.includes(x as SearchSourceId)) : [],
+    deep: s.deep === true,
   };
 }
 

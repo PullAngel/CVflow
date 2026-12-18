@@ -4,6 +4,15 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es/). Versionado
 
 ## [1.5.0] — la Base guarda lo que trae un CV real (en `dev`, sin publicar)
 
+### Cambiado (2026-12-18, en `dev`, a pedido de Angel: «4 búsquedas me parece mucho, con 2 está bien»)
+- **Buscar hace 2 búsquedas por defecto, no 4.** Los mismos cuatro grupos de sitios se reparten en dos búsquedas (`searchBatches`), así que se busca en los mismos lugares con la mitad del uso del plan. Cada búsqueda corre en Sonnet con búsqueda web, la llamada más cara de la app.
+- **Casilla «Búsqueda profunda optimizada»**, apagada al empezar, con el aviso de que gasta más uso del plan: una búsqueda aparte por grupo (hasta 4), que encuentra más porque cada una mira menos sitios. Se recuerda entre visitas.
+- El grupo de portales pide Computrabajo Argentina como `ar.computrabajo.com`, el que se puede leer con el link.
+
+### Corregido (misma fecha)
+- **Dos avisos distintos con el mismo título en la misma empresa se juntaban en uno** (por ejemplo, dos «Vendedor» de la misma cadena en Bumeran, uno por sucursal). Ahora el título y la empresa solo juntan avisos de sitios distintos; en el mismo sitio, otro link es otro aviso.
+- Prueba existente ajustada por el cambio de diseño, sin tocar sus afirmaciones: «si un grupo falla, los demás llegan igual» ahora pide la búsqueda profunda (antes, cuatro búsquedas eran lo normal), y su proveedor falso da un sitio distinto a cada resultado (antes los dos resultados de mentira compartían `web.test`, que con la regla nueva cuenta como dos avisos del mismo sitio).
+
 ### Corregido (2026-12-18, rama `feat/leer-ofertas`, tras la prueba amplia de 62 links)
 - **El HTML de TinyFish llegaba a Claude con todas sus etiquetas.** TinyFish manda la página en el campo `text` aunque sea HTML (lo dice en `format`). `bodyFromResult` ahora respeta ese campo, reconoce HTML por sus etiquetas si falta, y la página se limpia antes del prompt.
 - **Un aviso borrado podía leerse como si fuera otro.** Bumeran manda un aviso borrado a `/404`, que muestra otros avisos, y `computrabajo.com.ar` manda al listado. Como ese texto sí está en la página, el control anti-invento no lo frenaba. Nuevo `looksGone`: si la dirección final es una página de error, perdió el id del aviso, o la página dice que el aviso no existe, se corta antes de llamar a Claude con «Este aviso ya no está».

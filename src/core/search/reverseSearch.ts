@@ -83,7 +83,7 @@ export function searchTerms(angles: SearchAngle[], filters: SearchFilters): stri
 
 export function buildSearchPrompt(
   angles: SearchAngle[], prefs: Preferences, filters: SearchFilters = DEFAULT_FILTERS, now = Date.now(),
-  source?: SearchSource,
+  source?: Pick<SearchSource, "where">,
 ): AIMessage[] {
   // What was ticked for this search wins over the standing preference.
   const modes = (filters.modes.length ? filters.modes : prefs.modes).map((m) => MODES[m]).join(" o ");
@@ -183,7 +183,13 @@ export function mergeFound(results: { jobs: FoundJob[]; hidden: number }[]): { j
   for (const job of results.flatMap((r) => r.jobs)) {
     const page = pageKey(job.url);
     const posting = postingKey(job);
-    const same = byPage.get(page) ?? (posting ? byPosting.get(posting) : undefined);
+    // Same title and company on two sites is one posting shared around. On the
+    // same site under another link it is another posting (another branch,
+    // another opening): joining them would hide one.
+    const twin = posting ? byPosting.get(posting) : undefined;
+    const site = siteName(job.url);
+    const otherSite = twin && siteName(twin.url) !== site && !(twin.alsoAt ?? []).some((a) => siteName(a.url) === site);
+    const same = byPage.get(page) ?? (otherSite ? twin : undefined);
     if (same) {
       const seenHere = same.url === job.url || (same.alsoAt ?? []).some((a) => a.url === job.url) || pageKey(same.url) === page;
       if (!seenHere) same.alsoAt = [...(same.alsoAt ?? []), { source: job.source ?? siteName(job.url), url: job.url }];
@@ -192,7 +198,7 @@ export function mergeFound(results: { jobs: FoundJob[]; hidden: number }[]): { j
     const copy = { ...job, alsoAt: [...(job.alsoAt ?? [])] };
     kept.push(copy);
     byPage.set(page, copy);
-    if (posting) byPosting.set(posting, copy);
+    if (posting && !byPosting.has(posting)) byPosting.set(posting, copy);
   }
   return {
     jobs: kept.sort((a, b) => (b.score ?? -1) - (a.score ?? -1)),

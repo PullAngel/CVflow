@@ -44,7 +44,7 @@ import {
 import { reviewPrompt, reviewRows } from "../applications/applications";
 import type { Application } from "../domain/model";
 import type { SearchFilters } from "../search/filters";
-import { pickSources } from "../search/sources";
+import { searchBatches } from "../search/sources";
 import { buildLinkPrompt, buildPhotoPrompt, parseOffer, verifyLinkRead, type LinkRead, type OfferRead } from "../offer/reader";
 import { validateProposals, type ItemCatalog, type ValidationResult } from "./proposals";
 import {
@@ -256,10 +256,11 @@ export async function searchJobs(
   const angles = pickAngles(distinctAngles(searchAngles(base, profiles)), filters);
   // Keywords alone are enough to search when no profile applies.
   if (!angles.length && !filters.keywords.trim()) return { jobs: [], hidden: 0, failed: [] };
-  const sources = pickSources(filters.sources ?? []);
+  const sources = searchBatches(filters.sources ?? [], filters.deep === true);
 
-  // One search per group of sites, side by side: a slow or failing portal
-  // costs its own results, not everyone else's.
+  // Two searches side by side, or one per group of sites when the person asks
+  // for a deep one: a slow or failing search costs its own results, not
+  // everyone else's.
   const settled = await Promise.allSettled(sources.map(async (source) => {
     const res = await cfg.provider.complete(
       { messages: buildSearchPrompt(angles, preferences, filters, Date.now(), source), json: true, temperature: 0.3, signal, effort: "deep", web: true },
