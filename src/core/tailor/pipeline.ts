@@ -21,9 +21,10 @@ import {
   buildAnalysisPrompt, buildCompanionPrompt, buildCvImportPrompt, buildProposalPrompt,
 } from "../prompt/PromptEngine";
 import { ExtractedCvSchema, type ExtractedCv } from "../import/cvImport";
+import { buildDuplicatePrompt, parseDuplicateAnswer, type DuplicatePair } from "../import/duplicates";
 import { normalizeExtracted } from "../import/cvNormalize";
 import {
-  companionDocsResponseSchema, cvImportResponseSchema, jobAnalysisResponseSchema,
+  companionDocsResponseSchema, cvImportResponseSchema, duplicateResponseSchema, jobAnalysisResponseSchema,
   proposalsResponseSchema,
   type ResponseSchema,
 } from "../ai/responseSchemas";
@@ -166,6 +167,28 @@ export async function extractCv(
     cvImportResponseSchema,
     signal,
   );
+}
+
+/**
+ * Asks whether resembling entries are the same one. Titles only. Any failure
+ * leaves the questions unanswered, and the person decides by hand.
+ */
+export async function judgeDuplicates(
+  pairs: readonly DuplicatePair[], settings: Settings, signal?: AbortSignal,
+): Promise<Map<string, boolean>> {
+  if (!pairs.length) return new Map();
+  try {
+    return await completeJson(
+      providerConfig(settings),
+      buildDuplicatePrompt(pairs),
+      (raw) => parseDuplicateAnswer(raw),
+      0,
+      duplicateResponseSchema,
+      signal,
+    );
+  } catch {
+    return new Map();
+  }
 }
 
 /**

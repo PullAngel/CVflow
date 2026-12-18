@@ -21,6 +21,7 @@ import * as store from "../core/storage/db";
 import { buildItemCatalog, buildResume } from "../core/tailor/buildResume";
 import { isPhoto, photoFor } from "../core/photo";
 import { withPoint } from "../core/restore";
+import type { ImportResult } from "../core/import/importPlan";
 import { applyProposals, withAutoAcceptance } from "../core/tailor/proposals";
 import { supportedKeywords } from "../core/tailor/evidence";
 import { analyzeJob, generateCompanionDocs, proposeChanges, searchJobs } from "../core/tailor/pipeline";
@@ -79,6 +80,8 @@ interface AppState {
 
   init(): Promise<void>;
   setBase(base: ProfessionalBase): Promise<void>;
+  /** Save what importing a CV produced: a copy of what was there first, then the Base and every profile it touched. */
+  commitImport(result: ImportResult, reason: string): Promise<void>;
   /** Keep a copy of the Base and the profiles as they are now. */
   savePoint(reason: string): Promise<void>;
   /** Go back to a copy; what is there now is kept as a new point first. */
@@ -256,6 +259,14 @@ export const useApp = create<AppState>()(immer((set, get) => {
     async setBase(base) {
       await store.saveBase(base);
       set((s) => { s.base = { ...base, updatedAt: Date.now() }; });
+    },
+
+    async commitImport(result, reason) {
+      await get().savePoint(reason);
+      await get().setBase(result.base);
+      const before = new Map(get().profiles.map((p) => [p.id, JSON.stringify(p)]));
+      for (const p of result.profiles) if (before.get(p.id) !== JSON.stringify(p)) await get().saveProfile(p);
+      if (result.newProfileId) await get().selectProfile(result.newProfileId);
     },
 
     async savePoint(reason) {

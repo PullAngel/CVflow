@@ -65,6 +65,8 @@ la quita y una prueba lo comprueba sobre el texto final.
 
 ## Pendiente (no hecho)
 
+La lista completa y al día está en `docs/PENDIENTES.md`; lo de abajo es un resumen.
+
 - Medir el consumo real de plan por tarea y ajustar `MOMENTS`.
 - Plantillas visuales más trabajadas para el CV.
 - Traer avisos de sitios que bloquean la lectura (LinkedIn y otros) con menos pasos.

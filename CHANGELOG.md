@@ -4,6 +4,11 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es/). Versionado
 
 ## [1.5.0] — la Base guarda lo que trae un CV real (en `dev`, sin publicar)
 
+### Agregado (importar sin perder nada, en `dev`)
+- Puntos de restauración: antes de importar un CV, cargar o quitar la demo o quitar una foto, se guarda una copia de la Base y los perfiles (los últimos 8). En Ajustes se puede volver a cualquiera; volver también guarda lo que se deja. Viajan en el respaldo y en la copia de la cuenta.
+- Banco de fotos con recorte (arrastrar y acercar): varias fotos con nombre, una predeterminada y una elegible por perfil desde el paso de exportar. Agregar una foto, o traer la de un CV, ya no reemplaza la actual.
+- Plan de importación: cada entrada del CV se marca nueva, ya guardada o parecida a una guardada; por defecto se agrega lo nuevo, se omite lo igual y se completa lo parecido (suma logros y tecnologías que faltaban, sin pisar nada). La IA, con solo títulos, ayuda a decidir las dudosas. El destino puede ser el perfil general, un solo perfil o un perfil nuevo.
+
 ### Agregado (versión artefacto)
 - Pantalla de saludo cada vez que se abre CVFlow: 4 s, con botón «Saltar ✕» (también se cierra con toque, Enter o Escape). Con "reducir movimiento" dura lo mismo, sin animación.
 - Foto para el CV: se sube en Mi perfil o se toma del CV importado (PDF o .docx, leída en el dispositivo). Se guarda como JPEG de 320 px, va solo dentro del PDF y el DOCX, nunca a la IA (prueba sobre el texto final de los prompts). Cada perfil elige si la usa, desde el paso de exportar.

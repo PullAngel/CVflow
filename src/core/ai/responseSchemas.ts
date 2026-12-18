@@ -169,3 +169,8 @@ export const cvImportResponseSchema: ResponseSchema = obj({
   }),
   activities: listOf({ name: str(), detail: str(), year: str() }),
 });
+
+/** Are these entries the same one? One answer per pair, keyed by what was asked. */
+export const duplicateResponseSchema: ResponseSchema = obj({
+  results: listOf({ key: str(), same: { type: "BOOLEAN" } }),
+});
