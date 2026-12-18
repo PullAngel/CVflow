@@ -1,138 +1,149 @@
+<div align="center">
+
 # CVFlow
 
-**Un sistema operativo local para tus postulaciones laborales.** Adapta tu CV a cualquier oferta en menos de cinco minutos, desde tu teléfono o tu escritorio. Gratuito, open source y sin servidores: toda tu información vive en tu dispositivo.
+**De "vi una oferta" a "CV listo para enviar" en menos de cinco minutos.**
 
-CVFlow no es un generador de CVs. Es una **Base Profesional** estructurada — tu única fuente de verdad — desde la que se derivan CVs por perfil, cartas de presentación, correos y mensajes para LinkedIn, siempre con información real y nunca inventada.
+Cargás tu historia profesional una vez. CVFlow arma el CV justo para cada aviso,<br>
+con una IA que **propone** cambios y **nunca inventa** nada que no hayas hecho.
 
-> **Estado:** la rama `dev` tiene la 1.5.0. La web publicada (`main`) es todavía la 1.2.8.
+Gratis · Sin cuentas · Tus datos quedan en tu dispositivo · Código abierto (MIT)
 
-## Cómo funciona
+<!-- CAPTURA PENDIENTE: docs/capturas/00-portada.png — la pantalla «Adaptar › Una oferta» con un aviso pegado y el CV a la derecha, en modo demo. -->
+> 📷 **Captura pendiente:** pantalla principal con un aviso pegado y el CV adaptado.
 
-1. **Cargas tu Base Profesional una sola vez**, importando tu CV (PDF, DOCX, TXT o texto pegado) o a mano: experiencias, logros, proyectos, práctica y comunidad, estudios con su estado, idiomas con nivel MCER y habilidades agrupadas. Un medidor indica qué falta.
-2. **Creas perfiles** ("QA", "Ciberseguridad", "English"...). Un perfil no copia datos: es una configuración con reglas propias (idioma, longitud, tono, prioridad de habilidades, orden de secciones, palabras prohibidas y creatividad permitida a la IA).
-3. **Pegas un aviso** (o lo compartes desde el teléfono) y ves si vale la pena, sin IA: tus límites, señales de aviso poco serio, qué tienes, qué falta y qué requisitos no se pudieron evaluar. Puedes guardarlo para después.
-4. **Si postulas**, la IA analiza el aviso, pregunta lo que falta y propone cambios que aceptas, rechazas o editas uno por uno. Un validador local descarta lo inventado. Sin IA también puedes generar el CV.
-5. **Envías el paquete**: CV en PDF, DOCX, Markdown o texto; correo, pedido de referido, mensaje a quien recluta, "¿por qué esta empresa?" y carta; y tus respuestas guardadas para los formularios. CVFlow no envía nada: marcas "Ya la envié".
+</div>
 
-Cada generación queda guardada como una **versión** que puedes comparar, restaurar o eliminar.
+---
 
-## Principios
+## Qué hace
 
-- **Local primero.** IndexedDB en tu dispositivo. Sin cuentas, sin servidor, sin telemetría. Respaldo completo exportable/importable en JSON.
-- **Contexto mínimo hacia la IA.** Tu teléfono, email, expectativa salarial y notas privadas están *estructuralmente* excluidos de todo prompt (ver `redactBase()` — y su test).
-- **La IA propone, tú decides.** Las propuestas llegan con el texto final exacto; aplicarlas es una operación local determinista.
-- **Nunca inventa.** Contrato anti-fabricación en cada prompt **más** un validador local que descarta propuestas con tecnologías ausentes de tu base.
-- **Proveedor de IA desacoplado.** Gemini por defecto (con tu API key gratuita); la interfaz `AIProvider` permite añadir OpenAI, Claude, OpenRouter u Ollama sin tocar la lógica de negocio.
+| | |
+|---|---|
+| 🗂️ **Una sola Base Profesional** | Tu experiencia, logros, estudios, idiomas y habilidades, en un solo lugar. Importás tu CV en PDF, Word o texto y se completa solo. |
+| 🎯 **Perfiles, no copias** | "QA", "Ciberseguridad", "English"… Cada perfil es una forma de mostrar la misma Base: idioma, largo, tono y qué va primero. Cambiás un dato y cambia en todos. |
+| 🔍 **¿Vale la pena postularse?** | Pegás el aviso y ves, sin IA, qué cumplís, qué te falta y si el aviso tiene señales raras. |
+| ✍️ **Propuestas que vos aprobás** | La IA sugiere cambios uno por uno, con el antes y el después. Aceptás, editás o rechazás. Un control en tu dispositivo bloquea lo que tu Base no respalda. |
+| 🧭 **Buscar ofertas** | Busca avisos que encajen con tus perfiles en portales y en las páginas de empleo de las empresas. |
+| 📦 **Paquete listo** | CV en PDF, Word, Markdown o texto; correo, carta y mensaje para quien recluta; tus respuestas guardadas para los formularios. |
 
-## Instalación
+<!-- CAPTURA PENDIENTE: docs/capturas/01-propuestas.png — lista de propuestas con el antes y el después, una aceptada y una pendiente. -->
+> 📷 **Captura pendiente:** propuestas de la IA con el antes y el después.
+
+---
+
+## Dos formas de usarlo
+
+### 1. Dentro de Claude (sin clave, la más fácil)
+
+CVFlow también corre como artefacto de Claude: la IA es tu propio Claude, sin API key ni configuración.
+
+1. Abrí el link de **CVFlow con Claude** que te compartieron, con tu cuenta de claude.ai.
+2. Cuando te lo pida, permití que use Claude y la base de datos del artefacto.
+3. Listo: seguí los pasos de abajo.
+
+En el artefacto, tus datos se guardan en el navegador y, además, en tu espacio privado de la base del artefacto, que nadie más lee.
+
+> ¿Querés tu propia copia? `npm run build:artifact` genera `dist-artifact/`. Ver [`docs/CLAUDE_EN_ARTIFACT.md`](docs/CLAUDE_EN_ARTIFACT.md).
+
+### 2. En la web (con tu clave gratuita de Gemini)
+
+1. Entrá a **<https://pullangel.github.io/CVflow/>** desde el teléfono o la computadora.
+2. Conseguí una clave gratis en <https://aistudio.google.com/apikey>.
+3. En **Ajustes › Proveedor de IA**, pegala, elegí un modelo de la lista y tocá *Probar conexión*.
+
+La clave queda solo en tu dispositivo y viaja únicamente a Google, en tus propias llamadas.
+
+> En el teléfono se instala como app: en Chrome, menú ⋮ › **Instalar aplicación** (en iPhone, Safari › Compartir › *Añadir a pantalla de inicio*). Funciona sin conexión.
+
+---
+
+## Cómo se usa, en 5 pasos
+
+**1. Cargá tu CV una vez.** En **Mi perfil › Mis datos**, tocá *Importar CV* y subí tu PDF o Word. Revisá lo que leyó; el medidor te dice qué falta.
+
+<!-- CAPTURA PENDIENTE: docs/capturas/02-mis-datos.png — «Mi perfil › Mis datos» con el medidor de completitud, en modo demo. -->
+> 📷 **Captura pendiente:** Mis datos con el medidor de completitud.
+
+**2. Creá un perfil.** En **Mi perfil › Perfiles y CV**, armá uno por tipo de puesto. Ya ves el CV resultante.
+
+**3. Traé el aviso.** En **Adaptar › Una oferta**:
+   - **Pegá el texto** del aviso (la forma principal), o
+   - **subí una captura** de pantalla del aviso, o
+   - pegá el **link**, solo en portales que se pueden leer: Bumeran, ZonaJobs, Computrabajo Argentina, Get on Board, Lever, Workday y DameTrabajo. LinkedIn, Indeed y Glassdoor no dejan leer sus avisos así: copiá el texto o subí una captura.
+
+<!-- CAPTURA PENDIENTE: docs/capturas/03-traer-aviso.png — las opciones Pegar texto, Subir captura y Link. -->
+> 📷 **Captura pendiente:** las tres formas de traer un aviso.
+
+**4. Revisá las propuestas.** Mirá si vale la pena, respondé lo que la IA pregunte y aceptá o rechazá cada cambio.
+
+**5. Exportá y enviá.** Bajá el CV en PDF o Word, copiá el correo o la carta, y tocá *Guardar como enviada* para llevar tu historial.
+
+<!-- CAPTURA PENDIENTE: docs/capturas/04-exportar.png — el paquete de postulación con los botones de exportar. -->
+> 📷 **Captura pendiente:** el paquete de postulación listo para exportar.
+
+### Buscar ofertas
+
+En **Adaptar › Buscar ofertas**, CVFlow busca avisos que encajen con tus perfiles. Por defecto hace **2 búsquedas** que cubren LinkedIn, los portales de Argentina y Latinoamérica, Indeed, Glassdoor, Get on Board y las páginas de empleo de las empresas.
+
+La casilla **Búsqueda profunda optimizada** hace una búsqueda aparte por grupo (hasta 4): encuentra más avisos, pero **gasta más uso de tu plan** y tarda más.
+
+<!-- CAPTURA PENDIENTE: docs/capturas/05-buscar.png — «Buscar ofertas» con los grupos y la casilla de búsqueda profunda. -->
+> 📷 **Captura pendiente:** Buscar ofertas con la casilla de búsqueda profunda.
+
+### ¿Querés probar sin cargar tus datos?
+
+En **Ajustes › Modo demo**, cargá a "Alex Rivera", un QA ficticio con dos perfiles listos. Lo borrás con un clic.
+
+---
+
+## Lo que CVFlow no hace nunca
+
+- **No inventa.** Puede reordenar, resumir o reformular lo que ya está en tu Base. Una tecnología, empresa o cifra que no tengas se bloquea antes de llegar a vos.
+- **No aplica cambios solo.** Todo cambio se ve y se puede deshacer.
+- **No manda tus datos personales a la IA.** Tu nombre completo, email, teléfono, salario y notas privadas quedan fuera de todo lo que se envía.
+- **No tiene servidor.** No hay cuentas ni telemetría. Tocá **Ajustes › Exportar respaldo** de vez en cuando: si borrás los datos del navegador, se pierden.
+
+---
+
+## Para desarrolladores
 
 Requisitos: Node.js 20 o superior.
 
 ```bash
-git clone -b dev https://github.com/PullAngel/CVflow.git
+git clone https://github.com/PullAngel/CVflow.git
 cd CVflow
 npm install
-npm run dev        # desarrollo en http://localhost:5173
+npm run dev            # http://localhost:5173
 ```
 
-Producción y PWA instalable:
+| Comando | Qué hace |
+|---|---|
+| `npm test` | Pruebas del núcleo (Vitest) |
+| `npm run typecheck` | Solo tipos |
+| `npm run build` | Web y PWA en `dist/` (`VITE_BASE=/CVflow/` para GitHub Pages) |
+| `npm run build:artifact` | Artefacto de Claude en `dist-artifact/` |
 
-```bash
-npm run build      # typecheck + build
-npm run preview    # sirve dist/ — instálala desde el navegador ("Agregar a pantalla de inicio")
-```
-
-Otros comandos: `npm test` (unit tests del núcleo) · `npm run typecheck`.
-
-### Configurar la IA
-
-1. Consigue una API key gratuita de Gemini en <https://aistudio.google.com/apikey>.
-2. Pégala en **Ajustes → Proveedor de IA**. La app consultará automáticamente tu cuenta y listará los modelos disponibles (Model Discovery): elige tu favorito y pulsa *Probar conexión*.
-
-No hay ningún modelo fijado en el código: si Google retira o renombra un modelo, CVFlow lo detecta, te lo explica con claridad y te pide elegir otro de la lista actualizada. La clave se guarda solo en tu dispositivo y viaja únicamente en tus llamadas directas al proveedor.
-
-### Modo demo
-
-En **Ajustes → Modo demo** puedes cargar la base ficticia de "Alex Rivera" (QA Engineer) con dos perfiles listos, probar el flujo completo y eliminarlo todo con un clic.
-
-
-> **¿Primera vez?** Sigue [`EMPEZAR.md`](EMPEZAR.md): guía paso a paso para subirlo a un repositorio privado, ejecutarlo y cargar tus datos.
-
-## Instalarlo en el teléfono
-
-CVFlow es una PWA: no hay tienda de aplicaciones ni instalador. Se publica una vez como sitio estático y se instala desde el navegador. Necesitas una computadora **una sola vez** para compilarlo; después el teléfono es suficiente.
-
-### 1. Compilar (en una computadora)
-
-```bash
-npm install
-npm test          # opcional pero recomendable la primera vez
-npm run build     # genera dist/
-```
-
-Si vas a publicarlo en una subcarpeta (típico en GitHub Pages de proyecto, `usuario.github.io/cvflow/`), compila indicando la ruta:
-
-```bash
-VITE_BASE=/cvflow/ npm run build
-```
-
-Omitir este paso hace que la app instale y luego abra en blanco, porque el manifiesto apunta a una ruta que no existe.
-
-### 2. Publicar
-
-La carpeta `dist/` es un sitio estático: sirve cualquier hosting gratuito con **HTTPS** (requisito para instalar una PWA). GitHub Pages, Netlify, Vercel o Cloudflare Pages funcionan igual de bien; no hay dependencia de ninguno.
-
-### 3. Instalar en Android
-
-1. Abre la URL en Chrome.
-2. Menú (⋮) → **Instalar aplicación** / *Añadir a pantalla de inicio*.
-3. Queda como una app normal, con ícono propio y funcionando sin conexión.
-
-En iOS el proceso es Safari → Compartir → *Añadir a pantalla de inicio*.
-
-### Probarlo antes de publicar
-
-```bash
-npm run dev -- --host
-```
-
-Vite mostrará una dirección `http://192.168.x.x:5173`. Desde el teléfono, **en la misma red Wi-Fi**, ábrela para probar la app real en el móvil. No será instalable (falta HTTPS), pero todo lo demás funciona.
-
-### Dónde quedan tus datos
-
-En el navegador del teléfono, en ese dominio. No hay servidor, cuenta ni sincronización: si borras los datos del sitio o desinstalas, se pierden. Usa **Ajustes → Exportar respaldo** con regularidad y guarda el archivo donde prefieras.
-
-
-## Documentación
-
-- [`CHANGELOG.md`](CHANGELOG.md) — qué cambió en cada versión.
-- [`docs/CLAUDE_EN_ARTIFACT.md`](docs/CLAUDE_EN_ARTIFACT.md) — versión como artefacto de Claude, sin API key (rama `artifact`).
-- [`docs/SKILLS_MASTER_EN_ARTIFACTS.md`](docs/SKILLS_MASTER_EN_ARTIFACTS.md) — qué más se puede hacer con el repo de skills.
-- [`docs/SPECIFICATION.md`](docs/SPECIFICATION.md) — especificación funcional y técnica completa, sin ambigüedades: la referencia para cualquier equipo que construya o audite el proyecto.
-- [`docs/BLUEPRINT.md`](docs/BLUEPRINT.md) — diseño ideal objetivo (producto y arquitectura), independiente de lo ya construido: la línea base contra la que se audita hacia dónde evolucionar.
-- [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — arquitectura, decisiones técnicas y sus alternativas.
-- [`docs/ROADMAP.md`](docs/ROADMAP.md) — fases y extensiones planificadas.
-- [`CONTRIBUTING.md`](CONTRIBUTING.md) — guía para contribuir.
-
-## Estructura
+Un push a `main` publica la web en GitHub Pages (`.github/workflows/deploy.yml`). Guía paso a paso para la primera vez: [`EMPEZAR.md`](EMPEZAR.md).
 
 ```
 src/
-├── core/            Lógica de negocio pura (sin React, sin IndexedDB, testeada)
-│   ├── domain/      Esquemas Zod = tipos + validación (única fuente de verdad)
-│   ├── storage/     IndexedDB (Dexie), respaldos, costura para cifrado futuro
-│   ├── ai/          Puerto AIProvider + adaptadores (Gemini)
-│   ├── prompt/      Prompt Engine: contexto dinámico y mínimo
-│   ├── tailor/      Resolver, validador anti-invención, aplicación de cambios, diff
-│   ├── export/      PDF · DOCX · Markdown · texto plano (carga diferida)
-│   ├── import/      Lectura de CV (PDF, DOCX, texto)
-│   ├── triage/      "¿Vale la pena?": límites, señales y requisitos, sin IA
-│   ├── kit/         Banco de respuestas y preferencias
-│   └── demo/        Datos del modo demo
-├── state/           Store de aplicación (Zustand)
-└── ui/              Páginas y componentes React
+├── core/    Lógica pura, sin React, testeada (dominio, IA, prompts, adaptación, exportar, importar)
+├── state/   Store (Zustand + Immer)
+└── ui/      Páginas y componentes React
+artifact/    Entrada del artefacto de Claude
 ```
+
+### Documentación
+
+- [`CHANGELOG.md`](CHANGELOG.md): qué cambió en cada versión.
+- [`docs/SPECIFICATION.md`](docs/SPECIFICATION.md): qué hace el sistema hoy.
+- [`docs/BLUEPRINT.md`](docs/BLUEPRINT.md): hacia dónde va.
+- [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md): decisiones técnicas y alternativas descartadas.
+- [`docs/CLAUDE_EN_ARTIFACT.md`](docs/CLAUDE_EN_ARTIFACT.md): la versión dentro de Claude.
+- [`docs/PENDIENTES.md`](docs/PENDIENTES.md): lo que falta.
+- [`CONTRIBUTING.md`](CONTRIBUTING.md): cómo contribuir.
 
 ## Licencia
 
-[MIT](LICENSE). Úsalo, modifícalo y compártelo libremente.
+[MIT](LICENSE). Usalo, modificalo y compartilo.
