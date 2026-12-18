@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useApp } from "../../state/store";
-import { readOfferImages, readOfferLink } from "../../core/tailor/pipeline";
+import { readOfferImages, readOfferLink, readOfferPage } from "../../core/tailor/pipeline";
+import { getPageFetcher, PageFetchError } from "../../core/offer/pageRead";
 import { BOOKMARKLET, composeOffer, type LinkRead, type OfferRead } from "../../core/offer/reader";
 import { expiry } from "../../core/offer/expiry";
 
@@ -96,11 +97,33 @@ export function OfferInput({ Paste }: { Paste: () => JSX.Element }) {
     const u = link.trim();
     update({ url: u });
     return run(async (signal) => {
+      // 1. The page itself, opened by a connector of the person's (exact, and free with TinyFish).
+      let why = "";
+      if (getPageFetcher()) {
+        try {
+          const r = await readOfferPage(u, settings, signal);
+          if (signal.aborted) return;
+          apply(r.data, "link", u);
+          setMsg({ kind: "note", text: r.method === "jsonld"
+            ? `Listo: ${r.via} abrió la página y traje el aviso completo de sus datos estructurados. Revísalo igual.`
+            : `Listo: ${r.via} abrió la página y Claude separó el aviso del resto. Revísalo por si falta alguna parte.` });
+          return;
+        } catch (e) {
+          if (signal.aborted) return;
+          if (!(e instanceof PageFetchError)) throw e;
+          if (e.kind === "login" || e.kind === "blocked") {
+            setMsg({ kind: "error", text: `${e.message} Usa «Desde LinkedIn u otro portal»: copia el aviso desde tu navegador, con tu sesión.` });
+            return;
+          }
+          why = e.message;
+        }
+      }
+      // 2. Web search: finds the page only when a search engine has it.
       const r: LinkRead = await readOfferLink(u, settings, signal);
       if (signal.aborted) return;
       if (r.ok) { apply(r.data, "link", u); setMsg({ kind: "note", text: "Listo: traje el texto del aviso con la búsqueda web. Revísalo, porque puede faltar alguna parte." }); }
       else if (r.other && r.data) setCandidate({ url: r.other, data: r.data });
-      else setMsg({ kind: "error", text: "No pude leer ese link: la búsqueda web no encontró esa página. Ábrelo, copia el texto y pégalo en «Pegar texto», o sube una captura en «Foto o captura»." });
+      else setMsg({ kind: "error", text: `${why ? why + " " : ""}La búsqueda web tampoco encontró esa página. Usa «Desde LinkedIn u otro portal», pega el texto o sube una captura.` });
     });
   };
   const onPhoto = () => run(async (signal) => {
@@ -116,7 +139,7 @@ export function OfferInput({ Paste }: { Paste: () => JSX.Element }) {
   const spinner = (
     <div className="row">
       <div className="spinner" />
-      <span className="muted small">{mode === "link" ? "Buscando el aviso en la web…" : "Leyendo la captura…"}</span>
+      <span className="muted small">{mode === "link" ? "Abriendo el aviso…" : "Leyendo la captura…"}</span>
       <button type="button" className="btn ghost" onClick={cancel}>Cancelar</button>
     </div>
   );
@@ -137,10 +160,28 @@ export function OfferInput({ Paste }: { Paste: () => JSX.Element }) {
             <span>Link del aviso</span>
             <input type="url" inputMode="url" placeholder="https://…" value={link} disabled={busy} onChange={(e) => setLink(e.target.value)} />
           </label>
-          <p className="muted small">
-            Claude no puede abrir links: busca ese aviso en la web y, si encuentra esa misma página, trae su texto. Usa la búsqueda web,
-            que gasta más de tu plan. Funciona mejor con avisos públicos; si es de LinkedIn y no lo encuentra, usa «Desde LinkedIn u otro portal».
-          </p>
+          {getPageFetcher() ? (
+            <p className="muted small">
+              Primero abro la página con tu conector {getPageFetcher()!.label} (si lo tienes conectado en claude.ai) y traigo el aviso tal
+              como está. Si no está conectado, busco el aviso en la web, que es menos exacto y gasta más de tu plan.
+            </p>
+          ) : (
+            <p className="muted small">
+              Claude no puede abrir links: busca ese aviso en la web y, si encuentra esa misma página, trae su texto. Usa la búsqueda web,
+              que gasta más de tu plan. Funciona mejor con avisos públicos; si es de LinkedIn y no lo encuentra, usa «Desde LinkedIn u otro portal».
+            </p>
+          )}
+          {getPageFetcher() && (
+            <details className="small">
+              <summary>Cómo conectar el lector de páginas (gratis)</summary>
+              <ol>
+                <li>Crea una cuenta gratis en TinyFish (no pide tarjeta; lee hasta 1.000 páginas por día).</li>
+                <li>En claude.ai, abre Ajustes › Conectores, agrega «TinyFish» e inicia sesión con esa cuenta.</li>
+                <li>Vuelve aquí y lee un link: la primera vez Claude te pregunta si esta página puede usar el conector.</li>
+              </ol>
+              <p className="muted">La página solo le pide a TinyFish la dirección del aviso; no le manda tu CV ni tus datos.</p>
+            </details>
+          )}
           {busy ? spinner : (
             <button type="button" className="btn primary" disabled={!/^https?:\/\/[^\s/]+\.[^\s]+$/.test(link.trim())} onClick={() => void onLink()}>Leer el aviso</button>
           )}

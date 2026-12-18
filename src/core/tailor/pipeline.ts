@@ -35,6 +35,10 @@ import {
 } from "../ai/responseSchemas";
 import { buildItemCatalog } from "./buildResume";
 import {
+  buildPageTextPrompt, getPageFetcher, groundedShare, GROUNDED_MIN, htmlToText, looksBlocked, PageFetchError, readJobPostingLd,
+} from "../offer/pageRead";
+import { canonicalLink } from "../offer/links";
+import {
   buildSearchPrompt, distinctAngles, mergeFound, parseFound, pickAngles, searchAngles, type FoundJob,
 } from "../search/reverseSearch";
 import { reviewPrompt, reviewRows } from "../applications/applications";
@@ -307,6 +311,45 @@ export async function readOfferLink(url: string, settings: Settings, signal?: Ab
   );
   return verifyLinkRead(res, url);
 }
+
+/**
+ * Read a posting from the page itself, opened by a connector of the person's.
+ * JSON-LD first (no model involved); otherwise Claude separates the posting
+ * from the page text, and the answer must be made of that text's words.
+ */
+export async function readOfferPage(url: string, settings: Settings, signal?: AbortSignal): Promise<PageRead> {
+  const fetcher = getPageFetcher();
+  if (!fetcher) throw new PageFetchError("Aquí no hay un conector que pueda abrir páginas.", "not-connected");
+  const page = await fetcher.fetch(canonicalLink(url), signal);
+  if (signal?.aborted) throw new PageFetchError("Cancelado.", "failed");
+  const wall = looksBlocked(page);
+  if (wall === "login") throw new PageFetchError(`${page.via} abrió la página, pero el sitio mostró un pedido de iniciar sesión en vez del aviso.`, "login");
+  if (wall === "blocked") throw new PageFetchError(`${page.via} abrió la página, pero el sitio mostró una verificación anti-robots en vez del aviso.`, "blocked");
+
+  if (page.format === "html") {
+    const ld = readJobPostingLd(page.body);
+    if (ld) return { data: ld, via: page.via, method: "jsonld" };
+  }
+  const pageText = page.format === "html" ? htmlToText(page.body) : page.body.trim();
+  if (pageText.length < 200) throw new PageFetchError(`${page.via} devolvió una página casi vacía.`, "empty");
+
+  const cfg = providerConfig(settings);
+  const res = await cfg.provider.complete(
+    { messages: [{ role: "user", content: buildPageTextPrompt(url, pageText) }], temperature: 0, signal, effort: "fast" },
+    { apiKey: cfg.apiKey, model: cfg.model },
+  );
+  const read = parseOffer(res.text);
+  if (!read || read.isJobPosting === false || !String(read.text ?? "").trim()) {
+    throw new PageFetchError(`${page.via} abrió la página, pero no encontré un aviso de trabajo en ella.`, "empty");
+  }
+  const share = groundedShare(String(read.text), pageText);
+  if (share < GROUNDED_MIN) {
+    throw new PageFetchError(`La transcripción no coincide con el texto de la página (${Math.round(share * 100)}% de sus palabras están en ella), así que no la uso.`, "failed");
+  }
+  return { data: read, via: page.via, method: "claude" };
+}
+
+export interface PageRead { data: OfferRead; via: string; method: "jsonld" | "claude" }
 
 /** Transcribe a posting from up to four screenshots. Null when it is not a posting. */
 export async function readOfferImages(images: Blob[], settings: Settings, signal?: AbortSignal): Promise<OfferRead | null> {

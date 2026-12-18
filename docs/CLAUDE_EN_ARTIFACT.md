@@ -43,6 +43,20 @@ solo en `claudeModels.ts`, a pedido expreso: el resto del código pide un *esfue
 5. La búsqueda no puede abrir páginas: trae un resumen. Se abre el enlace y se pega el
    texto completo antes de adaptar, y la app lo avisa.
 
+## Leer un aviso con solo el link (rama `feat/leer-ofertas`)
+
+Qué puede y qué no puede la página (contrato 0.2.111, verificado con `describe_capabilities` y la guía de páginas):
+
+- `fetch`, `XMLHttpRequest` y `WebSocket` a otros sitios: **bloqueados** por la política de contenido.
+- `sample` con `webSearch`: Claude busca, pero **no puede abrir una dirección dada**. Encuentra el aviso solo si un buscador lo tiene indexado y sabe qué buscar; con un link de LinkedIn o de Indeed (un número o un `jk`) casi nunca alcanza.
+- `mcp`: la página puede llamar a los **conectores de quien la abre**, con su cuenta. Un conector que abre páginas resuelve el problema. Se declaran TinyFish `fetch_content` (gratis: 1.000 páginas por día y 150 por minuto, sin tarjeta, abre la página en un navegador real) y Firecrawl `firecrawl_scrape` (créditos gratis escasos).
+
+Orden al leer un link: conector → JSON-LD `JobPosting` (sin Claude) o texto de la página transcrito por Claude con control de que sale de ese texto (`groundedShare` ≥ 0,85) → si no hay conector, búsqueda web como antes → si todo falla, marcador o captura.
+
+Declaración del artefacto de prueba: `db`, `downloads`, `sample {images, webSearch}`, `user` y `mcp {servers: [{TinyFish, [fetch_content]}, {Firecrawl, [firecrawl_scrape]}]}` (`MCP_DECLARATION` en `mcpFetcher.ts`).
+
+Sin verificar: el esquema real de `fetch_content` en el MCP de TinyFish (se lee en tiempo de ejecución), y si TinyFish recibe el aviso de LinkedIn o el muro de inicio de sesión.
+
 ## Lo que NO está verificado
 
 - Que `sample`, la búsqueda web y las descargas respondan así en el Claude real. Se probó
