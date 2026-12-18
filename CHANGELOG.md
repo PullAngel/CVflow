@@ -4,9 +4,18 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es/). Versionado
 
 ## [1.5.0] — la Base guarda lo que trae un CV real (en `dev`, sin publicar)
 
+### Corregido (2026-12-18, rama `feat/leer-ofertas`, tras la prueba amplia de 62 links)
+- **El HTML de TinyFish llegaba a Claude con todas sus etiquetas.** TinyFish manda la página en el campo `text` aunque sea HTML (lo dice en `format`). `bodyFromResult` ahora respeta ese campo, reconoce HTML por sus etiquetas si falta, y la página se limpia antes del prompt.
+- **Un aviso borrado podía leerse como si fuera otro.** Bumeran manda un aviso borrado a `/404`, que muestra otros avisos, y `computrabajo.com.ar` manda al listado. Como ese texto sí está en la página, el control anti-invento no lo frenaba. Nuevo `looksGone`: si la dirección final es una página de error, perdió el id del aviso, o la página dice que el aviso no existe, se corta antes de llamar a Claude con «Este aviso ya no está».
+- **Errores del lector en palabras:** se suma el 429 («frenó al lector por demasiados pedidos») y errores que llegan como objeto. (El 999 y el 401 ya se explicaban desde el commit anterior; la prueba amplia corrió contra el commit `9950f4f`, que todavía no leía `errors[]`.)
+
+### Cambiado (misma fecha)
+- **Lista de portales:** Bumeran, ZonaJobs, Computrabajo Argentina (`ar.computrabajo.com`), Get on Board, Lever, Workday y DameTrabajo. Sale Knauf IT (sitio de una sola empresa). Rechazados con su motivo: LinkedIn, Indeed, Glassdoor y `computrabajo.com.ar`.
+- **Buscar:** los resultados de un sitio rechazado dicen «Ver en LinkedIn» (o el que sea) y que ese aviso se trae copiando el texto o con una captura.
+
 ### Cambiado (2026-12-18, rama `feat/leer-ofertas`, a pedido de Angel: «tiene mucha ficción»)
 - **Adaptar, en orden de lo que funciona:** «Pegar texto» y «Subir captura» primero; «Link» después y solo para portales confirmados; el marcador «Copiar a CVFlow», plegado al final, para cualquier otro portal (LinkedIn incluido), con una explicación honesta (corre sobre la página que ya está abierta, bien en la computadora, incómodo en el teléfono).
-- **Lista de portales confirmados** (`src/core/offer/platforms.ts`): ZonaJobs, Bumeran, Computrabajo Argentina, Get on Board y Knauf IT, probados el 2026-12-18 con TinyFish `fetch_content`, el mismo lector que usa el artefacto. Un link de otro sitio no se intenta: se dice por qué y se ofrece texto o captura. LinkedIn (`bot_blocked`, 999) e Indeed (401) se nombran con su motivo. La lista es un dato: para sumar o quitar un portal se edita `CONFIRMED_SITES`.
+- **Lista de portales confirmados** (`src/core/offer/platforms.ts`; ver arriba la lista vigente): primero ZonaJobs, Bumeran, Computrabajo Argentina, Get on Board y Knauf IT, probados el 2026-12-18 con TinyFish `fetch_content`, el mismo lector que usa el artefacto. Un link de otro sitio no se intenta: se dice por qué y se ofrece texto o captura. LinkedIn (`bot_blocked`, 999) e Indeed (401) se nombran con su motivo. La lista es un dato: para sumar o quitar un portal se edita `CONFIRMED_SITES`.
 - **Página abierta sin descripción:** si Claude marca `complete:false` o el aviso trae menos de 12 palabras, se avisa en vez de usar un título y el texto de la empresa (pasó con un aviso de Bumeran).
 - Los errores del lector llegan en palabras (`readerError`): «el sitio bloqueó al lector de páginas (error 999)», «el aviso ya no existe en ese sitio».
 - **Fuera de la pantalla:** la búsqueda web como respaldo del link (no encontraba los avisos de LinkedIn ni de Indeed; `readOfferLink` queda en `core/` con sus pruebas, sin uso en la interfaz) y Firecrawl (nunca se probó). TinyFish entrega el HTML sin scripts, así que con él el camino JSON-LD no aplica; queda para otro lector.

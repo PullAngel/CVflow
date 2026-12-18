@@ -53,19 +53,29 @@ Qué puede y qué no puede la página (contrato 0.2.111, verificado con `describ
 
 Orden en Adaptar (2026-12-18): pegar texto o subir captura → link solo para portales de `CONFIRMED_SITES` (`src/core/offer/platforms.ts`) → marcador «Copiar a CVFlow» para cualquier otro. Con un portal confirmado: TinyFish abre la página → Claude separa el aviso con control de que sale de ese texto (`groundedShare` ≥ 0,85) y de que trae la descripción (`complete`, 12 palabras o más). Sin búsqueda web de respaldo.
 
-Pruebas del 2026-12-18 con TinyFish `fetch_content` (la cuenta de Angel, la misma herramienta que llama la página):
+Pruebas del 2026-12-18 con TinyFish `fetch_content`, formato `html` (la cuenta de Angel, la misma herramienta y los mismos argumentos que usa la página). Primero 13 avisos de QA; después una prueba amplia de 62 links reales para diez perfiles (QA, ciberseguridad, fullstack, marketing, retail, maquinista/operario, tienda, seguridad física, gerente), con cada respuesta pasada por el código de la rama:
 
-| Portal | Resultado |
-|---|---|
-| ZonaJobs | 2 de 2 avisos completos |
-| Bumeran | 2 de 3 completos; 1 sin la descripción (se detecta y se avisa) |
-| Computrabajo Argentina | 2 de 2 completos |
-| Get on Board | 2 de 2 completos |
-| Knauf IT (careerit.knauf.com) | 1 vigente completo; 1 vencido: `page_not_found` 410 |
-| LinkedIn | `bot_blocked` (999): no entra |
-| Indeed Argentina | `target_http_error` 401: no entra |
+| Portal | Resultado | En la lista |
+|---|---|---|
+| Bumeran | 8 de 10 completos; 1 sin descripción (se avisa); 1 borrado que manda a `/404` con otros avisos (se detecta) | sí |
+| ZonaJobs | 4 de 5 completos; 1 sin descripción | sí |
+| Computrabajo (`ar.computrabajo.com`) | 6 de 6 completos | sí |
+| Get on Board | 5 de 5 completos | sí |
+| Lever (`jobs.lever.co`) | 1 completo, 1 bloqueado | sí |
+| Workday (`myworkdayjobs.com`) | 1 completo, 1 cerrado | sí |
+| DameTrabajo | 3 de 3 completos | sí |
+| Greenhouse | 1 de 7 (el resto 404, parecen cerrados) | no, falta otra prueba |
+| Jooble | 1 de 3 (2 bloqueados) | no |
+| Talent.com | texto con cartel de «no disponible en tu país» | no |
+| `computrabajo.com.ar` | manda al listado de búsqueda | rechazado con su motivo |
+| LinkedIn | 0 de 9 en la prueba amplia (bloqueo 999, límite de pedidos, no encontrado, solo título); 1 lectura completa suelta el mismo día | rechazado |
+| Indeed Argentina | 0 de 5: `target_http_error` 401 | rechazado |
+| Glassdoor | solo el menú y «Iniciar sesión» | rechazado |
+| Knauf IT | 1 vigente completo | sacado de la lista: sitio de una sola empresa |
 
-TinyFish entrega el HTML limpio, sin `<script>`: el bloque JSON-LD no llega, así que con él siempre transcribe Claude.
+TinyFish entrega el HTML limpio, sin `<script>`: el bloque JSON-LD no llega (0 de 62), así que con él siempre transcribe Claude. Y lo entrega en un campo llamado `text` con `format: "html"`: hasta este cambio la página lo tomaba como texto y Claude recibía las etiquetas. Ahora se respeta `format` (y, si falta, se reconoce el HTML por sus etiquetas) y se limpia antes de mandarlo.
+
+Aviso borrado o cerrado: Bumeran redirige a `/404` con *otros* avisos y `computrabajo.com.ar` al listado. Antes de que Claude lea nada, `looksGone` compara la dirección final con la pedida (página de error, o el id del aviso que desaparece de la dirección) y mira si la página empieza diciendo que el aviso no existe; si es así, se dice «Este aviso ya no está».
 
 Declaración del artefacto de prueba: `db`, `downloads`, `sample {images, webSearch}`, `user` y `mcp {servers: [{TinyFish, [fetch_content]}]}` (`MCP_DECLARATION` en `mcpFetcher.ts`).
 

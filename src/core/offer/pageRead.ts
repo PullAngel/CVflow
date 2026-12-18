@@ -9,10 +9,12 @@
  *
  * Order of preference, cheapest and most exact first:
  *   1. The JobPosting block (schema.org JSON-LD) that many portals embed:
- *      read here, without asking Claude at all.
- *   2. The page text, handed to Claude to separate the posting from menus
- *      and suggested jobs. The answer is accepted only if its words come
- *      from that text (see `groundedShare`).
+ *      read here, without asking Claude at all. TinyFish strips scripts from
+ *      the HTML it returns, so with TinyFish this never fires (0 of 62 pages
+ *      on 2026-12-18); it stays for a reader that keeps them.
+ *   2. The page text, cleaned of tags here and handed to Claude to separate
+ *      the posting from menus and suggested jobs. The answer is accepted only
+ *      if its words come from that text (see `groundedShare`).
  *
  * Nothing here talks to the network: the fetcher is a port set at start-up.
  */
@@ -44,7 +46,7 @@ export const getPageFetcher = () => current;
 
 /** A connector failure the person can act on, with the reason in plain words. */
 export class PageFetchError extends Error {
-  constructor(message: string, readonly kind: "not-connected" | "denied" | "blocked" | "login" | "empty" | "failed") {
+  constructor(message: string, readonly kind: "not-connected" | "denied" | "blocked" | "login" | "empty" | "gone" | "failed") {
     super(message);
   }
 }
@@ -168,6 +170,36 @@ export function looksBlocked(page: Pick<FetchedPage, "body" | "finalUrl">): "log
   return null;
 }
 
+/* --------------------------- postings taken down --------------------------- */
+
+const pathOf = (url: string): string => {
+  try { return decodeURIComponent(new URL(url).pathname).toLowerCase().replace(/\/+$/, ""); } catch { return ""; }
+};
+
+/**
+ * True when the site answered with something other than the posting asked
+ * for, because the posting was closed or deleted. Seen on 2026-12-18: Bumeran
+ * sends a deleted posting to /404, a page that lists *other* postings, and
+ * computrabajo.com.ar sends to the search results. Both pages have real job
+ * text, so neither Claude nor the anti-invention check would notice; Claude
+ * could hand over someone else's posting as the one the person asked for.
+ *
+ * Signs, any of them: the final address is an error page; the posting's id
+ * (a run of 6+ letters and digits in the address asked for) is gone from the
+ * final address; or the page opens by saying the posting no longer exists.
+ */
+export function looksGone(requested: string, page: Pick<FetchedPage, "body" | "finalUrl">): boolean {
+  const want = pathOf(requested);
+  const got = pathOf(txt(page.finalUrl));
+  if (got && got !== want) {
+    if (/(^|\/)(404|410|not-?found|error|pagina-no-encontrada)(\/|\.|$)/.test(got)) return true;
+    const ids = (want.match(/[a-z0-9]+/g) ?? []).filter((t) => t.length >= 6 && /\d/.test(t));
+    if (ids.length && !ids.some((id) => got.includes(id))) return true;
+  }
+  const head = htmlToText(page.body).slice(0, 600).toLowerCase();
+  return /(dejó de existir|el aviso ya no existe|página no encontrada|pagina no encontrada|page not found|job not found|this job is no longer available|no longer accepting applications)/.test(head);
+}
+
 /* ------------------------- Claude reads page text ------------------------- */
 
 const day = (now: number) => {
@@ -264,9 +296,13 @@ export function readerError(code: string, status?: unknown): string {
   if (/bot|captcha|robot/.test(c)) return `el sitio bloqueó al lector de páginas${Number.isFinite(n) ? ` (error ${n})` : ""}`;
   if (/not_found|gone/.test(c) || n === 404 || n === 410) return "el aviso ya no existe en ese sitio";
   if (n === 401 || n === 403) return `el sitio rechazó al lector de páginas (error ${n})`;
+  if (n === 429 || /rate|too_many/.test(c)) return `el sitio frenó al lector por demasiados pedidos${Number.isFinite(n) ? ` (error ${n})` : ""}`;
   if (/timeout/.test(c)) return "el sitio tardó demasiado en responder";
   return Number.isFinite(n) && n > 0 ? `${code} (error ${n})` : String(code);
 }
+
+/** HTML, by its tags: a few common block tags are enough to tell it from Markdown. */
+const looksHtml = (s: string) => /<(html|body|main|div|section|article|p|ul|li|h[1-6]|br|script)\b[^>]*>/i.test(s);
 
 /**
  * The page body out of a connector's answer, whatever its shape: a string, an
@@ -281,7 +317,7 @@ export function bodyFromResult(result: unknown): { body: string; finalUrl?: stri
     if (typeof x === "string") {
       const s = x.trim();
       if (s.startsWith("{") || s.startsWith("[")) { try { return walk(JSON.parse(s), depth + 1); } catch { /* plain text */ } }
-      return s ? { body: s, format: /<html|<body|<div|<script/i.test(s) ? "html" : "markdown" } : null;
+      return s ? { body: s, format: looksHtml(s) ? "html" : "markdown" } : null;
     }
     if (typeof x !== "object") return null;
     seen.add(x);
@@ -292,9 +328,16 @@ export function bodyFromResult(result: unknown): { body: string; finalUrl?: stri
     }
     const o = x as Json;
     const finalUrl = txt(o.final_url ?? o.finalUrl ?? o.url ?? (isObj(o.metadata) ? o.metadata.sourceURL ?? o.metadata.url : ""));
+    // TinyFish puts the page in `text` whatever the format, and says which in
+    // `format`: HTML read as plain text reached Claude with every tag in it.
+    const declared = txt(o.format).toLowerCase();
     for (const [k, format] of [["html", "html"], ["rawHtml", "html"], ["raw_html", "html"], ["markdown", "markdown"], ["content", "markdown"], ["text", "text"]] as const) {
       const v = o[k];
-      if (typeof v === "string" && v.trim()) return { body: v, finalUrl: finalUrl || undefined, format: k === "content" && /<html|<body|<div/i.test(v) ? "html" : format };
+      if (typeof v !== "string" || !v.trim()) continue;
+      const fmt: FetchedPage["format"] = format === "html" ? "html"
+        : declared === "html" || declared === "markdown" ? declared
+        : looksHtml(v) ? "html" : format;
+      return { body: v, finalUrl: finalUrl || undefined, format: fmt };
     }
     let inner: ReturnType<typeof walk> = null;
     for (const k of ["results", "data", "items", "pages", "content", "structuredContent", "payload", "result", "errors"]) {
@@ -302,8 +345,11 @@ export function bodyFromResult(result: unknown): { body: string; finalUrl?: stri
       if (r?.body) return { ...r, finalUrl: r.finalUrl ?? (finalUrl || undefined) };
       inner ??= r;
     }
-    const err = txt(o.error ?? o.error_message ?? o.message);
-    if (err && (o.error != null || o.success === false || o.status === "error" || o.status === "failed")) return { body: "", error: readerError(err, o.status), finalUrl: finalUrl || undefined };
+    // An error can be a code ("bot_blocked") or an object with one.
+    const eo = isObj(o.error) ? o.error : null;
+    const err = txt(eo ? eo.code ?? eo.message ?? eo.type : o.error ?? o.error_message ?? o.message);
+    const status = o.status_code ?? o.http_status ?? (eo ? eo.status ?? eo.status_code : undefined) ?? o.status;
+    if (err && (o.error != null || o.success === false || o.status === "error" || o.status === "failed")) return { body: "", error: readerError(err, status), finalUrl: finalUrl || undefined };
     return inner;
   };
   return walk(result, 0) ?? { body: "" };

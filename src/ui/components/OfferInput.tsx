@@ -111,7 +111,9 @@ export function OfferInput({ Paste }: { Paste: () => JSX.Element }) {
       } catch (e) {
         if (signal.aborted) return;
         if (!(e instanceof PageFetchError)) throw e;
-        setMsg({ kind: "error", text: `${e.message} Copia el texto del aviso y pégalo, o sube una captura.` });
+        setMsg({ kind: "error", text: e.kind === "gone"
+          ? `${e.message} Si en el sitio lo ves abierto, copia el texto o sube una captura.`
+          : `${e.message} Copia el texto del aviso y pégalo, o sube una captura.` });
       }
     });
   };
@@ -153,7 +155,7 @@ export function OfferInput({ Paste }: { Paste: () => JSX.Element }) {
             {CONFIRMED_SITES.length
               ? `Solo para avisos de ${siteNames()}: son los portales que probé con el lector de páginas ${getPageFetcher()?.label ?? "TinyFish"} y traen el aviso completo. `
               : "Todavía no hay portales confirmados para leer con el link. "}
-            LinkedIn e Indeed no dejan leer sus avisos así. Para cualquier otro portal, pega el texto o sube una captura.
+            LinkedIn, Indeed y Glassdoor no dejan leer sus avisos así. Para cualquier otro portal, pega el texto o sube una captura.
           </p>
           {refusal && <p className="small" role="status">{refusal}</p>}
           <details className="small">

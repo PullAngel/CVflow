@@ -4,6 +4,7 @@ import { distinctAngles, pickAngles, searchAngles, searchTerms } from "../../cor
 import { engineLinks, pickSources, SEARCH_SOURCES } from "../../core/search/sources";
 import { filtersLine, LEVELS, MAX_AGES } from "../../core/search/filters";
 import { hiddenLabel, postedLabel } from "../../core/offer/expiry";
+import { refusedSite } from "../../core/offer/platforms";
 
 /** Reverse search: find postings that fit the CVs already built. */
 export function SearchPage({ onAdapt }: { onAdapt: () => void }) {
@@ -156,7 +157,11 @@ export function SearchPage({ onAdapt }: { onAdapt: () => void }) {
         <div className="card"><p className="muted">La búsqueda no devolvió avisos vigentes que se puedan comprobar. Prueba de nuevo, afloja los filtros o pega uno a mano.</p></div>
       )}
 
-      {search.jobs.map((job) => (
+      {search.jobs.map((job) => {
+        // LinkedIn, Indeed and the like do not open from the link: say so here,
+        // before the person picks one and finds out in Adaptar.
+        const closedSite = refusedSite(job.url);
+        return (
         <div key={job.url} className="card">
           <div className="spread">
             <b>{job.title}</b>
@@ -170,14 +175,18 @@ export function SearchPage({ onAdapt }: { onAdapt: () => void }) {
           <div className="row">
             <button className="btn" onClick={() => void adaptToFound(job).then(onAdapt)}>Adaptar mi CV a esta</button>
             {job.url.startsWith("https://") && (
-              <a href={job.url} target="_blank" rel="noreferrer">Ver el aviso</a>
+              <a href={job.url} target="_blank" rel="noreferrer">{closedSite ? `Ver en ${closedSite.site}` : "Ver el aviso"}</a>
             )}
             {(job.alsoAt ?? []).filter((a) => a.url.startsWith("https://")).map((a) => (
               <a key={a.url} href={a.url} target="_blank" rel="noreferrer" className="small">También en {a.source}</a>
             ))}
           </div>
+          {closedSite && (
+            <p className="muted small">{closedSite.site} no deja leer el aviso con el link: ábrelo, copia el texto y pégalo en Adaptar, o sube una captura.</p>
+          )}
         </div>
-      ))}
+        );
+      })}
       {search.jobs.length > 0 && (
         <p className="muted small">
           Solo aparecen avisos vigentes cuyo enlace devolvió la búsqueda. Es un resumen: al adaptar, trae el texto

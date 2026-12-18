@@ -35,7 +35,7 @@ import {
 } from "../ai/responseSchemas";
 import { buildItemCatalog } from "./buildResume";
 import {
-  buildPageTextPrompt, getPageFetcher, groundedShare, GROUNDED_MIN, htmlToText, looksBlocked, PageFetchError, readJobPostingLd,
+  buildPageTextPrompt, getPageFetcher, groundedShare, GROUNDED_MIN, htmlToText, looksBlocked, looksGone, PageFetchError, readJobPostingLd,
 } from "../offer/pageRead";
 import { canonicalLink } from "../offer/links";
 import {
@@ -320,11 +320,15 @@ export async function readOfferLink(url: string, settings: Settings, signal?: Ab
 export async function readOfferPage(url: string, settings: Settings, signal?: AbortSignal): Promise<PageRead> {
   const fetcher = getPageFetcher();
   if (!fetcher) throw new PageFetchError("Aquí no hay un conector que pueda abrir páginas.", "not-connected");
-  const page = await fetcher.fetch(canonicalLink(url), signal);
+  const asked = canonicalLink(url);
+  const page = await fetcher.fetch(asked, signal);
   if (signal?.aborted) throw new PageFetchError("Cancelado.", "failed");
   const wall = looksBlocked(page);
   if (wall === "login") throw new PageFetchError(`${page.via} abrió la página, pero el sitio mostró un pedido de iniciar sesión en vez del aviso.`, "login");
   if (wall === "blocked") throw new PageFetchError(`${page.via} abrió la página, pero el sitio mostró una verificación anti-robots en vez del aviso.`, "blocked");
+  // Before Claude reads anything: a page of other postings must not be taken
+  // for the one asked for.
+  if (looksGone(asked, page)) throw new PageFetchError("Este aviso ya no está: el sitio mandó a otra página en vez del aviso, así que lo cerraron o lo borraron.", "gone");
 
   if (page.format === "html") {
     const ld = readJobPostingLd(page.body);

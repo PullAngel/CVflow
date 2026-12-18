@@ -21,19 +21,33 @@ export interface JobSite {
   tested: string;
 }
 
-/** Tested on 2026-12-18 with TinyFish fetch_content, the reader the artifact uses. */
+/**
+ * Tested on 2026-12-18 with TinyFish fetch_content (format "html", the same
+ * call the artifact makes): 62 links of real postings for ten kinds of job,
+ * each answer passed through this code (bodyFromResult, looksBlocked,
+ * htmlToText). A site is here when its live postings came back whole.
+ */
 export const CONFIRMED_SITES: JobSite[] = [
-  { domain: "zonajobs.com.ar", name: "ZonaJobs", tested: "2026-12-18: 2 de 2 avisos completos (descripción, requisitos, beneficios)." },
-  { domain: "bumeran.com.ar", name: "Bumeran", tested: "2026-12-18: 2 de 3 completos; 1 llegó sin la descripción del puesto (se avisa y se pide texto o captura)." },
-  { domain: "ar.computrabajo.com", name: "Computrabajo Argentina", tested: "2026-12-18: 2 de 2 completos." },
-  { domain: "getonbrd.com", name: "Get on Board", tested: "2026-12-18: 2 de 2 completos." },
-  { domain: "careerit.knauf.com", name: "Knauf IT (empleos de Knauf)", tested: "2026-12-18: 1 aviso vigente completo; uno vencido respondió que ya no existe." },
+  { domain: "bumeran.com.ar", name: "Bumeran", tested: "2026-12-18: 8 de 10 completos; 1 sin descripción (se avisa) y 1 borrado que mandó a /404 (se detecta)." },
+  { domain: "zonajobs.com.ar", name: "ZonaJobs", tested: "2026-12-18: 4 de 5 completos; el de vigilador vino sin descripción (se avisa)." },
+  { domain: "ar.computrabajo.com", name: "Computrabajo Argentina", tested: "2026-12-18: 6 de 6 completos. Ojo: computrabajo.com.ar (sin «ar.» delante) manda al listado." },
+  { domain: "getonbrd.com", name: "Get on Board", tested: "2026-12-18: 5 de 5 completos." },
+  { domain: "jobs.lever.co", name: "Lever", tested: "2026-12-18: 1 completo y 1 bloqueado de 2." },
+  { domain: "myworkdayjobs.com", name: "Workday", tested: "2026-12-18: 1 completo y 1 cerrado de 2." },
+  { domain: "dametrabajo.com", name: "DameTrabajo", tested: "2026-12-18: 3 de 3 completos, con fecha de vigencia." },
 ];
 
-/** Sites tested that do not let the reader in, with what they answered. */
-export const REFUSED_SITES: { domain: string; name: string; why: string }[] = [
-  { domain: "linkedin.com", name: "LinkedIn", why: "bloquea al lector de páginas y muestra el aviso completo solo con la sesión iniciada" },
-  { domain: "indeed.com", name: "Indeed", why: "rechaza al lector de páginas" },
+/**
+ * Tested and left out, with what they answered. Partial ones (Greenhouse 1 of
+ * 7, the rest 404; Jooble 1 of 3; Talent.com behind a country notice) are not
+ * listed: they fall under "not among the tested sites" until tested again.
+ */
+export const REFUSED_SITES: { domain: string; name: string; why: string; site: string }[] = [
+  { domain: "linkedin.com", name: "LinkedIn", why: "casi nunca deja leer sus avisos al lector de páginas (lo bloquea, frena los pedidos o muestra solo el título)", site: "LinkedIn" },
+  { domain: "indeed.com", name: "Indeed", why: "rechaza al lector de páginas", site: "Indeed" },
+  { domain: "glassdoor.com", name: "Glassdoor", why: "muestra solo el menú y un pedido de iniciar sesión", site: "Glassdoor" },
+  { domain: "glassdoor.com.ar", name: "Glassdoor", why: "muestra solo el menú y un pedido de iniciar sesión", site: "Glassdoor" },
+  { domain: "computrabajo.com.ar", name: "Ese link de Computrabajo", why: "manda al listado de búsqueda y no al aviso (los que abren bien empiezan con ar.computrabajo.com)", site: "Computrabajo" },
 ];
 
 const hostOf = (url: string): string => {
@@ -45,6 +59,15 @@ const hostOf = (url: string): string => {
   }
 };
 const matches = (host: string, domain: string) => host === domain || host.endsWith("." + domain);
+
+/**
+ * The left-out site a link belongs to, or null. Search uses it to label such
+ * results «Ver en LinkedIn», so nobody expects them to open from the link.
+ */
+export function refusedSite(url: string): (typeof REFUSED_SITES)[number] | null {
+  const host = hostOf(url);
+  return host ? REFUSED_SITES.find((s) => matches(host, s.domain)) ?? null : null;
+}
 
 /** The confirmed site a link belongs to, or null. */
 export function confirmedSite(url: string, sites: JobSite[] = CONFIRMED_SITES): JobSite | null {
