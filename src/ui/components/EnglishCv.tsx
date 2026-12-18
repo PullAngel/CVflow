@@ -18,7 +18,8 @@ export function EnglishCv({ onClose }: { onClose: () => void }) {
   const missing = useMemo(() => missingTranslations(base, profiles), [base, profiles]);
   const done = useMemo(() => {
     const en = base.translations.en;
-    return translatableTexts(base, profiles).filter((t) => en[t.source]).map((t) => ({ ...t, text: en[t.source] }));
+    const has = (k: string) => Object.prototype.hasOwnProperty.call(en, k) && typeof en[k] === "string";
+    return translatableTexts(base, profiles).filter((t) => has(t.source)).map((t) => ({ ...t, text: en[t.source] }));
   }, [base, profiles]);
 
   const [rows, setRows] = useState<Row[]>([]);

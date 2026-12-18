@@ -115,7 +115,8 @@ function InputStep({ onOpenSettings }: { onOpenSettings: () => void }) {
   // Only an English profile needs translations; count them only then.
   const untranslated = useApp((s) => {
     const p = s.profiles.find((x) => x.id === s.selectedProfileId);
-    return p?.rules.language === "en" ? missingTranslations(s.base, s.profiles).length : 0;
+    // Only what this CV would show in Spanish: other profiles' texts are not in it.
+    return p?.rules.language === "en" ? missingTranslations(s.base, [p]).length : 0;
   });
 
   const configured = aiReady;

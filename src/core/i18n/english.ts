@@ -25,7 +25,18 @@ export const translationKey = (text: string): string => text.trim();
 export function toEnglish(base: ProfessionalBase, text: string): string {
   const key = translationKey(text);
   if (!key) return text;
-  return base.translations?.en?.[key] || text;
+  return storedTranslation(base, key) || text;
+}
+
+/**
+ * The accepted translation stored under `key`, if any. Reads only the
+ * dictionary's own entries: a text that happens to be called "constructor" or
+ * "toString" must not pick up a property every JavaScript object has.
+ */
+function storedTranslation(base: ProfessionalBase, key: string): string | undefined {
+  const en = base.translations?.en ?? {};
+  const value = Object.prototype.hasOwnProperty.call(en, key) ? en[key] : undefined;
+  return typeof value === "string" ? value : undefined;
 }
 
 /* ---------------------------- what needs translating ---------------------- */
@@ -61,7 +72,10 @@ export function translatableTexts(base: ProfessionalBase, profiles: Profile[] = 
   const p = base.personal;
   add(p.headline, "Titular");
   add(p.summary, "Sobre mí");
-  for (const prof of profiles) {
+  // Only English profiles show their own texts in English. A Spanish profile's
+  // headline or rewrite never reaches an English CV, so counting it inflated
+  // the "still in Spanish" notice and sending it to the AI cost for nothing.
+  for (const prof of profiles.filter((x) => x.rules.language === "en")) {
     add(prof.rules.headlineOverride, `Perfil «${prof.name}» · titular`);
     add(prof.rules.summaryOverride, `Perfil «${prof.name}» · sobre mí`);
     for (const o of prof.overrides) add(o.textOverride, `Perfil «${prof.name}» · texto propio`);
@@ -98,8 +112,7 @@ export function translatableTexts(base: ProfessionalBase, profiles: Profile[] = 
 
 /** What the English CV would still show in Spanish. */
 export function missingTranslations(base: ProfessionalBase, profiles: Profile[] = []): TranslatableText[] {
-  const en = base.translations?.en ?? {};
-  return translatableTexts(base, profiles).filter((t) => !en[t.source]);
+  return translatableTexts(base, profiles).filter((t) => !storedTranslation(base, t.source));
 }
 
 /* ------------------------------- the glossary ------------------------------ */
@@ -237,7 +250,8 @@ export function withTranslations(base: ProfessionalBase, accepted: { source: str
   const en = { ...(base.translations?.en ?? {}) };
   for (const { source, text } of accepted) {
     const key = translationKey(source);
-    if (!key) continue;
+    // "__proto__" cannot be a plain key: the assignment would be lost.
+    if (!key || key === "__proto__") continue;
     if (text.trim()) en[key] = text.trim(); else delete en[key];
   }
   return { ...base, translations: { ...base.translations, en } };

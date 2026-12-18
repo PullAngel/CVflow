@@ -37,3 +37,37 @@ describe("traducciones huérfanas y el control anti-invención", () => {
     expect(validateProposals(proposal, base, english()).discarded).toHaveLength(1);
   });
 });
+
+describe("traducciones: claves raras", () => {
+  it("un texto llamado como una propiedad de objeto no se traduce solo ni rompe la cuenta", () => {
+    const base = buildDemoBase();
+    base.interests = ["constructor", "toString"];
+    expect(toEnglish(base, "constructor")).toBe("constructor");
+    expect(toEnglish(base, "toString")).toBe("toString");
+    const missing = missingTranslations(base, [english()]).map((t) => t.source);
+    expect(missing).toContain("constructor");
+    expect(missing).toContain("toString");
+  });
+
+  it("guardar una traducción para «__proto__» no cambia el prototipo ni se pierde", () => {
+    const base = withTranslations(buildDemoBase(), [{ source: "__proto__", text: "x" }]);
+    expect(Object.getPrototypeOf(base.translations.en)).toBe(Object.prototype);
+    expect(({} as Record<string, unknown>).x).toBeUndefined();
+  });
+});
+
+describe("cuántas traducciones faltan", () => {
+  it("los textos propios de un perfil en español no se cuentan ni se mandan a traducir", () => {
+    const base = buildDemoBase();
+    const es = { ...spanish(), rules: { ...spanish().rules, summaryOverride: "Resumen solo para el perfil en español." } };
+    const en = english();
+    expect(translatableTexts(base, [es, en]).some((t) => t.source === "Resumen solo para el perfil en español.")).toBe(false);
+    expect(missingTranslations(base, [es, en]).some((t) => t.source === "Resumen solo para el perfil en español.")).toBe(false);
+  });
+
+  it("los textos propios de un perfil en inglés sí se cuentan", () => {
+    const base = buildDemoBase();
+    const en = { ...english(), rules: { ...english().rules, summaryOverride: "Resumen del perfil en inglés." } };
+    expect(missingTranslations(base, [en]).some((t) => t.source === "Resumen del perfil en inglés.")).toBe(true);
+  });
+});
