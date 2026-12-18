@@ -3,6 +3,7 @@ import { ask } from "../dialog";
 import { ClaudeEngineCard } from "../components/ClaudeEngine";
 import { YourDataCard } from "../components/YourData";
 import { RestorePoints } from "../components/RestorePoints";
+import { WritingStylesCard } from "../components/WritingStyles";
 import { useApp } from "../../state/store";
 import { Field } from "../components/shared";
 import { providers, getProvider, pickDefaultModel, connectionTestRequest } from "../../core/ai/providers";
@@ -173,6 +174,8 @@ export function SettingsPage() {
           si prefieres aprobar cada cambio a mano.
         </p>
       </div>
+
+      <WritingStylesCard />
 
       <div className="card">
         <h2>Modo demo</h2>

@@ -35,6 +35,8 @@
       const list = JSON.parse(input.split("<textos>")[1].split("</textos>")[0]);
       return { text: JSON.stringify({ items: list.map((t) => ({ n: t.n, text: "(en) " + t.text })) }) };
     }
+    if (input.includes('{"summary"')) return { text: JSON.stringify({ summary: "QA Analyst con experiencia en pruebas manuales y SQL." }) };
+    if (input.includes('{"short"')) return { text: JSON.stringify({ short: "Sí.", long: "Sí, según mi experiencia." }) };
     if (input.includes("Transcribe el aviso de trabajo que aparece")) return { text: offer({}) };
     if (input.includes("<direccion>")) {
       const url = input.match(/<direccion>(.*?)<\/direccion>/)[1];

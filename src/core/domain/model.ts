@@ -224,6 +224,37 @@ export const ProfileRulesSchema = z.object({
   headlineOverride: z.string().default(""),
 });
 
+/* ----------------------------- Writing styles ----------------------------- */
+
+/** The texts the AI writes whose voice the person can choose. */
+export const ContentKindSchema = z.enum(["summary", "coverLetter", "email", "linkedin", "answer"]);
+
+/**
+ * How a text sounds. Presets live in code (core/style/styles.ts); only the
+ * person's own styles are stored. A style changes the voice, never the facts:
+ * the anti-invention and ATS rules always come first in the prompt.
+ */
+export const WritingStyleSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  kind: z.enum(["preset", "custom"]).default("custom"),
+  /** Empty = usable for every kind of text. */
+  appliesTo: z.array(ContentKindSchema).default([]),
+  guidance: z.string().default(""),
+  /** A short sample of how it sounds, shown when choosing. */
+  example: z.string().default(""),
+  createdAt: z.number().default(0),
+});
+
+/** Style id per kind of text. Absent kinds use the next level of the cascade. */
+export const StyleChoiceSchema = z.object({
+  summary: z.string().optional(),
+  coverLetter: z.string().optional(),
+  email: z.string().optional(),
+  linkedin: z.string().optional(),
+  answer: z.string().optional(),
+});
+
 export const ProfileSchema = z.object({
   id: z.string(),
   name: z.string(),                        // "QA", "QA + SQL", "Ciberseguridad"…
@@ -234,6 +265,8 @@ export const ProfileSchema = z.object({
   showPhoto: z.boolean().optional(),
   /** Which saved photo this profile uses. Absent means the Base's default. */
   photoId: z.string().optional(),
+  /** Writing style this profile prefers per kind of text. Absent means the default in Ajustes. */
+  styles: StyleChoiceSchema.optional(),
   createdAt: z.number(),
   updatedAt: z.number(),
 });
@@ -437,6 +470,10 @@ export const SettingsSchema = z.object({
   reviewAllProposals: z.boolean().default(false),
   /** Claude only: use the strong model to propose CV changes, not just to search. */
   deepTailor: z.boolean().default(false),
+  /** The person's own writing styles (presets are not stored). */
+  writingStyles: z.array(WritingStyleSchema).default([]),
+  /** Default style per kind of text. Absent kinds use the neutral preset. */
+  defaultStyles: StyleChoiceSchema.default({}),
 });
 
 /* ------------------------------- Answer bank ------------------------------ */
@@ -574,4 +611,7 @@ export type TailorSession = z.infer<typeof TailorSessionSchema>;
 export type Settings = z.infer<typeof SettingsSchema>;
 export type AIModelInfo = z.infer<typeof AIModelInfoSchema>;
 export type RestorePoint = z.infer<typeof RestorePointSchema>;
+export type ContentKind = z.infer<typeof ContentKindSchema>;
+export type WritingStyle = z.infer<typeof WritingStyleSchema>;
+export type StyleChoice = z.infer<typeof StyleChoiceSchema>;
 export type Backup = z.infer<typeof BackupSchema>;

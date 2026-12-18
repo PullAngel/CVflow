@@ -1,8 +1,11 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useApp } from "../../state/store";
 import { Field } from "./shared";
 import { editAnswer, relevantAnswers, suggestedAnswers } from "../../core/kit/answers";
-import { id, type Answer } from "../../core/domain/model";
+import { id, type Answer, type Profile } from "../../core/domain/model";
+import { StylePicker, WrittenReview } from "./WritingStyles";
+import { checkWritten, type CheckedText } from "../../core/tailor/pipeline";
+import type { StylePick } from "../../core/style/styles";
 
 const copy = (text: string) => navigator.clipboard?.writeText(text);
 
@@ -26,6 +29,7 @@ export function AnswerBankEditor() {
         <p className="muted small">
           Contéstalas una vez y cópialas en cada postulación. Se guardan en este dispositivo y no se envían a la IA,
           salvo las que guardes desde sus preguntas: aparecen ya escritas cuando las repite.
+          «Redactar con IA» envía la pregunta y tu experiencia, sin tu nombre ni tus datos de contacto.
         </p>
         {profiles.length > 0 && (
           <label className="field">
@@ -49,6 +53,9 @@ export function AnswerBankEditor() {
               {suggestion && (
                 <button className="btn" onClick={() => save({ ...a, short: suggestion })}>Usar “{suggestion}”</button>
               )}
+              <AnswerDrafter question={a.question} profile={profiles.find((p) => p.id === profileId)}
+                current={own?.short || own?.long || ""}
+                onAccept={(short, long) => save(editAnswer(a, profileId, { short, long }))} />
             </fieldset>
           );
         })}
@@ -59,6 +66,73 @@ export function AnswerBankEditor() {
         }}>Agregar pregunta</button>
       </div>
     </details>
+  );
+}
+
+/**
+ * A draft written by the AI from the Base, reviewed before it replaces the
+ * answer. When the Base does not say it (salary, availability), the AI leaves
+ * it empty instead of making it up.
+ */
+function AnswerDrafter(props: {
+  question: string; profile: Profile | undefined; current: string;
+  onAccept: (short: string, long: string) => void;
+}) {
+  const writeAnswer = useApp((s) => s.writeAnswer);
+  const base = useApp((s) => s.base);
+  const [open, setOpen] = useState(false);
+  const [pick, setPick] = useState<StylePick>({});
+  const [draft, setDraft] = useState<{ short: CheckedText; long: CheckedText } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const controller = useRef<AbortController | null>(null);
+
+  if (!open) return <button className="btn ghost" onClick={() => setOpen(true)}>Redactar con IA</button>;
+
+  const run = async () => {
+    setBusy(true); setError(""); setDraft(null);
+    controller.current = new AbortController();
+    try {
+      const got = await writeAnswer(props.question, props.profile?.id ?? "", pick, controller.current.signal);
+      if (!got.short.text && !got.long.text) setError("Tu experiencia no dice esto: es una respuesta que te toca escribir a vos.");
+      else setDraft(got);
+    } catch (e) {
+      if (!controller.current?.signal.aborted) setError(e instanceof Error ? e.message : "No se pudo redactar.");
+    } finally {
+      setBusy(false);
+    }
+  };
+  // Both parts go together: the long one is shown for editing, the short one under it.
+  const joined: CheckedText | null = draft && {
+    text: draft.long.text || draft.short.text,
+    blocked: [...new Set([...draft.short.blocked, ...draft.long.blocked])],
+    warnings: [...new Set([...draft.short.warnings, ...draft.long.warnings])],
+  };
+
+  return (
+    <div className="card">
+      <StylePicker kind="answer" profile={props.profile} pick={pick} onPick={setPick} />
+      {busy ? (
+        <div className="row"><div className="spinner" />
+          <button className="btn ghost" onClick={() => controller.current?.abort()}>Cancelar</button></div>
+      ) : (
+        <div className="row">
+          <button className="btn" onClick={() => void run()}>{draft ? "Redactar otra" : "Redactar"}</button>
+          <button className="btn ghost" onClick={() => { setOpen(false); setDraft(null); }}>Cerrar</button>
+        </div>
+      )}
+      {error && <p className="error">{error}</p>}
+      {draft && joined && (
+        <>
+          <Field label="Versión corta (puedes editarla)" value={draft.short.text}
+            onChange={(text) => setDraft({ ...draft, short: checkWritten(text, base, props.profile) })} />
+          <WrittenReview before={props.current} proposal={joined}
+            onEdit={(p) => setDraft({ ...draft, long: checkWritten(p.text, base, props.profile) })}
+            onAccept={() => { props.onAccept(draft.short.text.trim(), draft.long.text.trim()); setDraft(null); setOpen(false); }}
+            onReject={() => setDraft(null)} />
+        </>
+      )}
+    </div>
   );
 }
 

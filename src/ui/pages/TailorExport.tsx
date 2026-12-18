@@ -4,6 +4,8 @@ import { useApp } from "../../state/store";
 import { Field } from "../components/shared";
 import { AnswerBankCopy } from "../components/AnswerBank";
 import { RegisterCard } from "../components/Applications";
+import { StylePicker } from "../components/WritingStyles";
+import type { StylePick } from "../../core/style/styles";
 import {
   defaultFileBase, downloadMarkdown, downloadPlainText, sanitizeFileBase, toDocx, toPdf,
 } from "../../core/export";
@@ -159,6 +161,8 @@ function CompanionDocsSection({ contact, onContact }: { contact: string; onConta
   const buildCompanion = useApp((st) => st.buildCompanion);
   const base = useApp((st) => st.base);
   const company = useApp((st) => st.session.job.company);
+  const profile = useApp((st) => st.profiles.find((p) => p.id === st.selectedProfileId));
+  const [pick, setPick] = useState<StylePick>({});
 
   const [wantEmail, setWantEmail] = useState(true);
   const [wantReferral, setWantReferral] = useState(true);
@@ -231,13 +235,30 @@ function CompanionDocsSection({ contact, onContact }: { contact: string; onConta
         </label>
       </div>
 
+      <details className="section">
+        <summary>Estilo de escritura</summary>
+        <div className="inner">
+          <p className="muted small">
+            Ya viene elegido el de tu perfil o el de Ajustes. Cambiarlo acá vale solo para esta vez.
+            No pongas tu nombre, teléfono ni email en la indicación extra: viaja a la IA.
+          </p>
+          <StylePicker kind="coverLetter" profile={profile} pick={pick} onPick={setPick} label="Carta y «¿Por qué esta empresa?»" />
+          <StylePicker kind="email" profile={profile} pick={pick} onPick={setPick} label="Correo" />
+          <StylePicker kind="linkedin" profile={profile} pick={pick} onPick={setPick} label="Mensajes de LinkedIn" />
+          {companion && !busy && (
+            <button className="btn" onClick={() => void buildCompanion(pick)}>Volver a generar con estos estilos</button>
+          )}
+        </div>
+      </details>
+
       {!companion && anyDoc && (
         busy
           ? <div className="spinner" />
-          : <button className="btn block" style={{ marginTop: 10 }} onClick={() => void buildCompanion()}>
+          : <button className="btn block" style={{ marginTop: 10 }} onClick={() => void buildCompanion(pick)}>
               Generar documentos seleccionados
             </button>
       )}
+      {companion && busy && <div className="spinner" />}
 
       {companion && (
         <div className="stack" style={{ marginTop: 10 }}>

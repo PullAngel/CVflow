@@ -24,7 +24,11 @@ import { withPoint } from "../core/restore";
 import type { ImportResult } from "../core/import/importPlan";
 import { applyProposals, withAutoAcceptance } from "../core/tailor/proposals";
 import { supportedKeywords } from "../core/tailor/evidence";
-import { analyzeJob, generateCompanionDocs, proposeChanges, proposeTranslations, searchJobs } from "../core/tailor/pipeline";
+import {
+  analyzeJob, draftAnswer, generateCompanionDocs, proposeChanges, proposeSummary, proposeTranslations, searchJobs,
+  type CheckedText,
+} from "../core/tailor/pipeline";
+import type { StylePick } from "../core/style/styles";
 import { missingTranslations, withTranslations, type TranslationProposal } from "../core/i18n/english";
 import type { FoundJob } from "../core/search/reverseSearch";
 import { readFilters, type SearchFilters } from "../core/search/filters";
@@ -157,7 +161,12 @@ interface AppState {
   setAllProposals(status: ChangeProposal["status"]): void;
   applyAccepted(): void;
   updateFinalSnapshot(s: ResumeSnapshot): void;
-  buildCompanion(): Promise<void>;
+  /** Write the companion documents; `pick` changes the style of this one use only. */
+  buildCompanion(pick?: StylePick): Promise<void>;
+  /** Propose a «Sobre mí» for a profile in a style. Nothing is saved. */
+  writeSummary(profile: Profile, pick?: StylePick, signal?: AbortSignal): Promise<CheckedText>;
+  /** Draft an answer for the bank. Nothing is saved. */
+  writeAnswer(question: string, profileId: string, pick?: StylePick, signal?: AbortSignal): Promise<{ short: CheckedText; long: CheckedText }>;
   /** Returns the saved version's id. */
   saveCurrentVersion(label?: string): Promise<string | undefined>;
   markSent(versionId: string, contact: string): Promise<void>;
@@ -650,7 +659,16 @@ export const useApp = create<AppState>()(immer((set, get) => {
       set((s) => { s.session.finalSnapshot = snapshot; });
     },
 
-    async buildCompanion() {
+    async writeSummary(profile, pick, signal) {
+      return proposeSummary(get().base, profile, get().settings, pick, signal);
+    },
+
+    async writeAnswer(question, profileId, pick, signal) {
+      const profile = get().profiles.find((p) => p.id === profileId);
+      return draftAnswer(question, get().base, profile, get().settings, pick, signal);
+    },
+
+    async buildCompanion(pick) {
       const profile = activeProfile();
       const { base, settings, session } = get();
       if (!profile || !session.finalSnapshot || !session.analysis) return;
@@ -660,7 +678,7 @@ export const useApp = create<AppState>()(immer((set, get) => {
       set((s) => { s.session.busy = true; s.session.error = ""; });
       try {
         const companion: CompanionDocs = await generateCompanionDocs(
-          session.finalSnapshot, session.analysis, session.job, profile, base, settings, controller.signal,
+          session.finalSnapshot, session.analysis, session.job, profile, base, settings, controller.signal, pick,
         );
         set((s) => { s.session.companion = companion; s.session.busy = false; });
       } catch (e) {

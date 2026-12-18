@@ -179,3 +179,12 @@ export const duplicateResponseSchema: ResponseSchema = obj({
 export const translationResponseSchema: ResponseSchema = obj({
   items: listOf({ n: { type: "INTEGER", description: "El número del texto original." }, text: str("La traducción al inglés.") }),
 });
+
+/** A «Sobre mí» written in a chosen style. */
+export const summaryResponseSchema: ResponseSchema = obj({ summary: str("El resumen profesional.") });
+
+/** An answer for the bank, short and long. */
+export const answerResponseSchema: ResponseSchema = obj({
+  short: str("Una línea, o vacío si la base no lo dice."),
+  long: str("Un párrafo, o vacío si la base no lo dice."),
+});

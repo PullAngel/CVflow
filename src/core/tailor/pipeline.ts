@@ -18,13 +18,18 @@ import { AIProviderError, extractJson, type AIMessage, type AIProvider } from ".
 import type { Effort } from "../ai/providers/claudeModels";
 import { getProvider } from "../ai/providers";
 import {
-  buildAnalysisPrompt, buildCompanionPrompt, buildCvImportPrompt, buildProposalPrompt,
+  buildAnalysisPrompt, buildAnswerPrompt, buildCompanionPrompt, buildCvImportPrompt, buildProposalPrompt,
+  buildSummaryPrompt,
 } from "../prompt/PromptEngine";
+import { companionStyleBlocks, styleBlockFor, type StylePick } from "../style/styles";
+import { buildEvidence, inflationWords, unsupportedTerms } from "./evidence";
+import { z } from "zod";
 import { ExtractedCvSchema, type ExtractedCv } from "../import/cvImport";
 import { buildDuplicatePrompt, parseDuplicateAnswer, type DuplicatePair } from "../import/duplicates";
 import { normalizeExtracted } from "../import/cvNormalize";
 import {
-  companionDocsResponseSchema, cvImportResponseSchema, translationResponseSchema, duplicateResponseSchema, jobAnalysisResponseSchema,
+  companionDocsResponseSchema, cvImportResponseSchema, translationResponseSchema,
+  answerResponseSchema, summaryResponseSchema, duplicateResponseSchema, jobAnalysisResponseSchema,
   proposalsResponseSchema,
   type ResponseSchema,
 } from "../ai/responseSchemas";
@@ -161,7 +166,7 @@ export async function proposeChanges(
 
   const raw = await completeJson(
     providerConfig(settings),
-    buildProposalPrompt(snapshot, analysis, profile, userAnswers, excludedItems),
+    buildProposalPrompt(snapshot, analysis, profile, userAnswers, excludedItems, styleBlockFor("summary", profile, settings)),
     (r) => (Array.isArray(r) ? (r as unknown[]) : []),
     0.35,
     proposalsResponseSchema,
@@ -174,10 +179,11 @@ export async function proposeChanges(
 export async function generateCompanionDocs(
   snapshot: ResumeSnapshot, analysis: JobAnalysis, job: JobPosting,
   profile: Profile, base: ProfessionalBase, settings: Settings, signal?: AbortSignal,
+  pick?: StylePick,
 ): Promise<CompanionDocs> {
   const docs = await completeJson(
     providerConfig(settings),
-    buildCompanionPrompt(snapshot, analysis, job, profile),
+    buildCompanionPrompt(snapshot, analysis, job, profile, companionStyleBlocks(profile, settings, pick)),
     (raw) => CompanionDocsSchema.parse(raw),
     0.5,
     companionDocsResponseSchema,
@@ -303,4 +309,64 @@ export async function readOfferImages(images: Blob[], settings: Settings, signal
   const read = parseOffer(res.text);
   if (!read || read.isJobPosting === false || !String(read.text ?? "").trim()) return null;
   return read;
+}
+
+/* --------------------------- texts in a chosen style ----------------------- */
+
+/** A text the AI wrote, checked against the person's own material. */
+export interface CheckedText {
+  text: string;
+  /** Figures, technologies or names nothing in the Base backs: cannot be accepted as is. */
+  blocked: string[];
+  /** Wording that may claim more than the Base does. */
+  warnings: string[];
+}
+
+/** What the person's own material backs: the Base plus what each profile already says. */
+function profileEvidence(base: ProfessionalBase, profile?: Profile) {
+  return buildEvidence(base, profile
+    ? [profile.rules.headlineOverride, profile.rules.summaryOverride, ...profile.overrides.map((o) => o.textOverride)]
+    : []);
+}
+
+/** The same check a tailoring proposal goes through, for one free text. */
+export function checkWritten(text: string, base: ProfessionalBase, profile?: Profile): CheckedText {
+  const ev = profileEvidence(base, profile);
+  return { text, blocked: unsupportedTerms(text, ev), warnings: inflationWords(text, ev) };
+}
+
+/**
+ * Propose a «Sobre mí» for one profile in the chosen style. Nothing is saved:
+ * the person reviews it like any other change before it replaces anything.
+ */
+export async function proposeSummary(
+  base: ProfessionalBase, profile: Profile, settings: Settings, pick?: StylePick, signal?: AbortSignal,
+): Promise<CheckedText> {
+  const { summary } = await completeJson(
+    providerConfig(settings),
+    buildSummaryPrompt(base, profile, styleBlockFor("summary", profile, settings, pick)),
+    (raw) => z.object({ summary: z.string().min(1) }).parse(raw),
+    0.5,
+    summaryResponseSchema,
+    signal,
+  );
+  return checkWritten(summary.trim(), base, profile);
+}
+
+/** Draft an answer for the bank in the chosen style. Empty when the Base does not say it. */
+export async function draftAnswer(
+  question: string, base: ProfessionalBase, profile: Profile | undefined, settings: Settings,
+  pick?: StylePick, signal?: AbortSignal,
+): Promise<{ short: CheckedText; long: CheckedText }> {
+  const language = profile?.rules.language ?? "es";
+  const holder = profile ?? { styles: undefined, rules: { language } as Profile["rules"] };
+  const got = await completeJson(
+    providerConfig(settings),
+    buildAnswerPrompt(question, base, language, styleBlockFor("answer", holder, settings, pick)),
+    (raw) => z.object({ short: z.string().default(""), long: z.string().default("") }).parse(raw),
+    0.4,
+    answerResponseSchema,
+    signal,
+  );
+  return { short: checkWritten(got.short.trim(), base, profile), long: checkWritten(got.long.trim(), base, profile) };
 }

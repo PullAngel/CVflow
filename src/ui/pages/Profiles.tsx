@@ -4,6 +4,7 @@ import { ImportCv } from "../components/ImportCv";
 import { ImportUndo } from "../components/ImportUndo";
 import { EnglishCv } from "../components/EnglishCv";
 import { englishCopy, missingTranslations } from "../../core/i18n/english";
+import { ProfileStyles, SummaryWriter } from "../components/WritingStyles";
 import { useApp } from "../../state/store";
 import { Field, ListField, Modal, PaperPreview, splitList } from "../components/shared";
 import { buildResume, orderedSections } from "../../core/tailor/buildResume";
@@ -191,6 +192,8 @@ function ProfileEditor(props: { profile: Profile; onSave: (p: Profile) => void; 
         value={p.rules.headlineOverride} onChange={(v) => setRules({ headlineOverride: v })} />
       <Field label="Resumen profesional propio (vacío = usar el de tu experiencia)" textarea
         value={p.rules.summaryOverride} onChange={(v) => setRules({ summaryOverride: v })} />
+      <SummaryWriter profile={p} onAccept={(summaryOverride) => setRules({ summaryOverride })} />
+      <ProfileStyles profile={p} onChange={(styles) => setP({ ...p, styles })} />
 
       <h3 style={{ marginTop: 12 }}>Orden y visibilidad de secciones</h3>
       {orderedSections(p.rules.sectionOrder).map((sec) => (
