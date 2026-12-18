@@ -114,6 +114,8 @@ export function mergeEntry(existing: Item, incoming: Item): Item {
 
 const SECTIONS: CandidateSection[] = ["experiences", "projects", "education", "courses", "certifications", "activities", "languages", "skills"];
 
+const achievementsOf = (item: Item) => (item.achievements as { id: string; text: string }[] | undefined) ?? [];
+
 /** The id of every item in the Base, nested achievements included: what a profile can include or leave out. */
 function allItemIds(base: ProfessionalBase): string[] {
   return SECTIONS.flatMap((s) => itemsOf(base, s).flatMap((i) => [i.id, ...((i.achievements as { id: string }[] | undefined) ?? []).map((a) => a.id)]));
@@ -141,6 +143,7 @@ export function applyImport(base: ProfessionalBase, profiles: readonly Profile[]
   // Contact data goes to the Base only when the CV feeds the general profile.
   const next = mergeImport(base, draft, new Set(), {
     replacePersonal: general && plan.replacePersonal, photo: plan.photo, photoAsDefault: plan.photoAsDefault,
+    fillHeadlineAndSummary: general,
   });
   const matches = matchCandidates(base, draft.candidates);
   const addedIds: string[] = [];
@@ -153,9 +156,18 @@ export function applyImport(base: ProfessionalBase, profiles: readonly Profile[]
     const list = itemsOf(next, c.section);
     const existing = decision === "merge" ? list.find((i) => i.id === matches.get(c.key)?.existingId) : undefined;
     if (existing) {
-      list[list.indexOf(existing)] = mergeEntry(existing, c.value);
+      const result = mergeEntry(existing, c.value);
+      list[list.indexOf(existing)] = result;
       touched.add(existing.id);
-      for (const a of (c.value.achievements as { id: string }[] | undefined) ?? []) touched.add(a.id);
+      // Achievements this CV brought into an entry that was already there are
+      // as new as a new entry: other profiles must not start showing them.
+      const before = new Set(achievementsOf(existing).map((a) => a.id));
+      const fromCv = new Set(achievementsOf(c.value).map((a) => norm(a.text)));
+      for (const a of achievementsOf(result)) {
+        if (!before.has(a.id)) addedIds.push(a.id);
+        // Also the ones the CV repeats word for word: "only this CV" must keep them.
+        if (fromCv.has(norm(a.text))) touched.add(a.id);
+      }
       merged++;
     } else {
       list.push(structuredClone(c.value));

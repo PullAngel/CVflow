@@ -71,3 +71,53 @@ describe("cuántas traducciones faltan", () => {
     expect(missingTranslations(base, [en]).some((t) => t.source === "Resumen del perfil en inglés.")).toBe(true);
   });
 });
+
+describe("importar un CV a un solo perfil", () => {
+  const SOURCE = "QA Engineer Ssr Nubetech SA Monté pipelines con Kubernetes Tester de infraestructura " +
+    "Reduje el tiempo de regresión de 3 días a 6 horas automatizando 220 casos críticos con Playwright y TypeScript.";
+  const draftOf = (extracted: object, extra: object = {}) => ({
+    ...buildDraft(ExtractedCvSchema.parse(extracted), { fullName: "", email: "", phone: "", links: [] }, SOURCE), ...extra,
+  });
+  const merging = (d: ReturnType<typeof draftOf>, destination: ImportPlan["destination"]): ImportPlan => ({
+    decisions: new Map(d.candidates.map((c) => [c.key, "merge" as const])), destination, replacePersonal: false,
+  });
+  const cvText = (out: ReturnType<typeof applyImport>, id: string) => JSON.stringify(buildResume(out.base, out.profiles.find((p) => p.id === id)!));
+
+  it("un logro nuevo que se suma a una experiencia que ya estaba no aparece en los otros perfiles", () => {
+    const profiles = buildDemoProfiles();
+    const d = draftOf({ experiences: [{ role: "QA Engineer Ssr", company: "Nubetech SA", achievements: ["Monté pipelines con Kubernetes"] }] });
+    const out = applyImport(buildDemoBase(), profiles, d, merging(d, { kind: "profile", profileId: profiles[0].id }));
+    expect(cvText(out, profiles[0].id)).toContain("Monté pipelines con Kubernetes");
+    expect(cvText(out, profiles[1].id)).not.toContain("Monté pipelines con Kubernetes");
+  });
+
+  it("con la Base sin titular ni resumen, el del CV va al perfil elegido y no a los demás", () => {
+    const profiles = buildDemoProfiles();
+    const base = buildDemoBase();
+    base.personal.headline = "";
+    base.personal.summary = "";
+    const d = draftOf({ experiences: [] }, { headline: "Tester de infraestructura", summary: "Resumen del CV de infraestructura." });
+    const out = applyImport(base, profiles, d, merging(d, { kind: "profile", profileId: profiles[0].id }));
+    expect(cvText(out, profiles[0].id)).toContain("Tester de infraestructura");
+    expect(cvText(out, profiles[1].id)).not.toContain("Tester de infraestructura");
+    expect(cvText(out, profiles[1].id)).not.toContain("Resumen del CV de infraestructura.");
+  });
+
+  it("al perfil general, con la Base sin titular, el titular del CV sí va a la Base", () => {
+    const base = buildDemoBase();
+    base.personal.headline = "";
+    const d = draftOf({ experiences: [] }, { headline: "Tester de infraestructura" });
+    const out = applyImport(base, buildDemoProfiles(), d, merging(d, { kind: "general" }));
+    expect(out.base.personal.headline).toBe("Tester de infraestructura");
+  });
+
+  it("perfil nuevo «solo lo del CV»: un logro del CV que ya estaba en la Base igual aparece", () => {
+    const d = draftOf({ experiences: [{ role: "QA Engineer Ssr", company: "Nubetech SA", achievements: [
+      "Reduje el tiempo de regresión de 3 días a 6 horas automatizando 220 casos críticos con Playwright y TypeScript.",
+    ] }] });
+    const out = applyImport(buildDemoBase(), buildDemoProfiles(), d, merging(d, { kind: "new-profile", name: "Infra", onlyThis: true }));
+    expect(cvText(out, out.newProfileId!)).toContain("Reduje el tiempo de regresión");
+    // Y lo que el CV no traía sigue fuera.
+    expect(cvText(out, out.newProfileId!)).not.toContain("Detecté un 35%");
+  });
+});

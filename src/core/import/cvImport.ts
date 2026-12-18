@@ -253,7 +253,17 @@ const FILLABLE = ["group", "cefr", "certification", "status"] as const;
  */
 export function mergeImport(
   base: ProfessionalBase, draft: ImportDraft, selected: ReadonlySet<string>,
-  opts: { replacePersonal?: boolean; photo?: string; photoAsDefault?: boolean } = {},
+  opts: {
+    replacePersonal?: boolean; photo?: string; photoAsDefault?: boolean;
+    /**
+     * Whether the CV's headline and summary may fill an empty Base headline or
+     * summary. Off when the CV is for one profile only: the Base's text shows in
+     * every profile without an override of its own, so filling it there would
+     * put this CV's headline in all of them. The chosen profile gets it as an
+     * override instead (see applyImport).
+     */
+    fillHeadlineAndSummary?: boolean;
+  } = {},
 ): ProfessionalBase {
   const next = structuredClone(base);
   const p = next.personal;
@@ -277,8 +287,10 @@ export function mergeImport(
   p.email ||= draft.contact.email;
   p.phone ||= draft.contact.phone;
   p.location ||= draft.location;
-  p.headline ||= draft.headline;
-  p.summary ||= draft.summary;
+  if (opts.fillHeadlineAndSummary ?? true) {
+    p.headline ||= draft.headline;
+    p.summary ||= draft.summary;
+  }
   if (!p.links.length) p.links = draft.contact.links;
 
   for (const c of draft.candidates) {
