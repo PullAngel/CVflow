@@ -72,8 +72,13 @@ Falta:
 - **Búsqueda inversa**: desde el CV hacia una variedad de trabajos.
 - **Plantillas visuales** más trabajadas para el CV, como sprint propio.
 - **Medir el consumo real de plan** por tarea y ajustar `MOMENTS`.
-- **`mirror.ts`** (copia en `window.storage`) quedó sin uso desde la copia en la cuenta.
-  Borrarlo con su prueba requiere confirmación de Angel.
+- **`mirror.ts`**: borrado el 2026-12-18 con su prueba, con el sí de Angel. Nada lo importaba
+  desde que existe la copia en la cuenta (`accountSync.ts`).
+- **Datos que permanecen y quedan resguardados, con poca fricción** (pedido de Angel,
+  2026-12-18): que la Base, los perfiles y el historial de postulaciones no se pierdan si el
+  navegador borra los datos o se cambia de dispositivo, sin pasos manuales para la persona.
+  Hoy existen el respaldo que se exporta a mano y, solo en el artefacto, la copia en la cuenta.
+  **Se trabaja después**, cuando esté lista la skill de Master of Artifacts. Solo anotado.
 - **Probar la rama `version-agnostica-api-key-2026-12-18`** con una clave de Gemini real
   (la versión anterior, sin Claude de motor).
 

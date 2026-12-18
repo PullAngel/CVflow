@@ -83,7 +83,7 @@
       return null;
     },
   };
-  // The older host's storage, to exercise the mirror.
+  // The older host's storage. The app no longer uses it (mirror.ts was deleted); kept so the harness looks like that host.
   if (!flags.has("sinstorage")) window.storage = {
     get: async (k) => (store.has(k) ? { key: k, value: store.get(k) } : null),
     set: async (k, v) => { store.set(k, v); return { key: k }; },

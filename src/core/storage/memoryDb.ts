@@ -2,8 +2,9 @@
  * Storage kept in memory, with the few calls of Dexie this app uses.
  *
  * Only for a host whose browser refuses IndexedDB. Everything is lost when the
- * page closes, which the app says plainly; the mirror in the host's own storage
- * and the exported backup are what survive.
+ * page closes, which the app says plainly. What survives is the exported
+ * backup and, in the Claude artifact, the copy in the person's private space
+ * of the artifact's database (`accountSync.ts`).
  */
 type Row = Record<string, unknown>;
 

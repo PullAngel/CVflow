@@ -4,6 +4,9 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es/). Versionado
 
 ## [1.5.0] — la Base guarda lo que trae un CV real (en `dev`, sin publicar)
 
+### Eliminado (2026-12-18, con el sí de Angel)
+- `src/core/storage/mirror.ts` y su prueba: la copia en `window.storage` no la importaba nada desde que existe la copia en la cuenta (`accountSync.ts`). El comentario de `memoryDb.ts` que decía que esa copia sobrevivía ahora nombra lo que sí sobrevive: el respaldo exportado y, en el artefacto, la copia en la cuenta.
+
 ### Cambiado (2026-12-18, en `dev`, a pedido de Angel: «4 búsquedas me parece mucho, con 2 está bien»)
 - **Buscar hace 2 búsquedas por defecto, no 4.** Los mismos cuatro grupos de sitios se reparten en dos búsquedas (`searchBatches`), así que se busca en los mismos lugares con la mitad del uso del plan. Cada búsqueda corre en Sonnet con búsqueda web, la llamada más cara de la app.
 - **Casilla «Búsqueda profunda optimizada»**, apagada al empezar, con el aviso de que gasta más uso del plan: una búsqueda aparte por grupo (hasta 4), que encuentra más porque cada una mira menos sitios. Se recuerda entre visitas.

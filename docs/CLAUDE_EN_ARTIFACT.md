@@ -14,7 +14,7 @@ claude.ai. Claude es el motor, con el uso del plan de quien la abre. No hay clav
 | Qué modelo hace cada tarea, tabla visible en Ajustes | `src/core/ai/providers/claudeModels.ts` |
 | Búsqueda inversa de ofertas | `src/core/search/reverseSearch.ts`, pestaña **Buscar** |
 | Descargas (PDF, DOCX, respaldo) por el host | `src/core/export/save.ts`, `artifactSaver.ts` |
-| Almacenamiento: IndexedDB, memoria si lo rechaza, copia en `window.storage` si existe | `src/core/storage/memoryDb.ts`, `mirror.ts` |
+| Almacenamiento: IndexedDB, memoria si lo rechaza, copia en la cuenta | `src/core/storage/memoryDb.ts`, `accountSync.ts` |
 | Copia en la cuenta de Claude (capacidad `db`, partes de 80.000 caracteres, respaldo previo) | `src/core/storage/accountSync.ts`, `artifact/main.tsx` |
 | Postulaciones con copia del CV usado | `src/core/applications/applications.ts`, Historial |
 | Foto del CV (subida o tomada del CV importado) | `src/core/photo.ts`, `src/core/import/pdfImages.ts`, `src/ui/photoImage.ts` |
@@ -110,7 +110,7 @@ La lista completa y al día está en `docs/PENDIENTES.md`; lo de abajo es un res
 - Traer avisos de sitios que bloquean la lectura (LinkedIn y otros) con menos pasos.
 - Búsqueda de ofertas con más fuentes (portales de empleo, LinkedIn Jobs, buscadores),
   sin duplicados, y búsqueda inversa más variada.
-- `mirror.ts` (copia en `window.storage`) quedó sin uso desde la copia en la cuenta.
+- `mirror.ts` (copia en `window.storage`): borrado el 2026-12-18; nada lo usaba desde la copia en la cuenta.
 
 ## Descartado
 
