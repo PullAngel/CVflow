@@ -5,7 +5,9 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es/). Versionado
 ## [1.5.0] — la Base guarda lo que trae un CV real (en `dev`, sin publicar)
 
 ### Agregado (versión artefacto)
-- Pantalla de saludo la primera vez (unos 3,7 s, se cierra con toque, Enter o Escape; respeta "reducir movimiento"). No aparece si ya hay datos.
+- Pantalla de saludo cada vez que se abre CVFlow: 4 s, con botón «Saltar ✕» (también se cierra con toque, Enter o Escape). Con "reducir movimiento" dura lo mismo, sin animación.
+- Foto para el CV: se sube en Mi perfil o se toma del CV importado (PDF o .docx, leída en el dispositivo). Se guarda como JPEG de 320 px, va solo dentro del PDF y el DOCX, nunca a la IA (prueba sobre el texto final de los prompts). Cada perfil elige si la usa, desde el paso de exportar.
+- CV más prolijo para quien lo lee: color de acento en titular y títulos, línea bajo cada sección, enlaces cortos y que se pueden tocar, etiqueta del grupo de habilidades en negrita, foto a la derecha del nombre. Un título de sección o de puesto ya no queda solo al pie de una página. Sigue siendo una columna con texto real.
 - Cuatro pestañas con subpestañas (Mi perfil, Adaptar, Historial, Ajustes) y flecha de volver.
 - Historial > Postulaciones: estados, próximo paso con fecha, "Para hacer" y revisión de seguimiento con IA (solo envía puesto, empresa, estado, fechas y próximo paso). Cada postulación guarda una copia del CV usado ("Ver CV usado", PDF), que sobrevive aunque borres la versión.
 - Adaptar desde texto, link (búsqueda web, solo si la fuente coincide), capturas (hasta 4) o LinkedIn con marcador; lista de lo que el aviso pide; aviso vencido marcado.

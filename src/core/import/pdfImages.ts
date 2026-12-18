@@ -3,14 +3,19 @@
  * The library is passed in (as in pdfText) so tests use its Node build. What
  * comes back is what pdfjs decoded; drawing it is the interface's job.
  */
-import type { ImageCandidate } from "../photo";
+import { pickPhotoCandidate, type ImageCandidate } from "../photo";
 
 type Pdfjs = typeof import("pdfjs-dist");
 export interface PdfImage extends ImageCandidate { raw: unknown }
 
 const WAIT_MS = 3000;
 
-export async function pdfImages(data: ArrayBuffer, pdfjs: Pdfjs): Promise<PdfImage[]> {
+/**
+ * Opens the PDF, collects the first page's pictures and hands them to `use`
+ * while the document is still open: in the browser pdfjs gives an ImageBitmap
+ * that is detached the moment the document is destroyed.
+ */
+async function withFirstPageImages<R>(data: ArrayBuffer, pdfjs: Pdfjs, use: (images: PdfImage[]) => R, empty: R): Promise<R> {
   const task = pdfjs.getDocument({ data: new Uint8Array(data), isEvalSupported: false });
   try {
     const doc = await task.promise;
@@ -31,10 +36,23 @@ export async function pdfImages(data: ArrayBuffer, pdfjs: Pdfjs): Promise<PdfIma
       }
       if (raw && raw.width > 0 && raw.height > 0) images.push({ page: 1, width: raw.width, height: raw.height, raw });
     }
-    return images;
+    return use(images);
   } catch {
-    return []; // an unreadable file has no photo; the text import reports the real problem
+    return empty; // an unreadable file has no photo; the text import reports the real problem
   } finally {
     await task.destroy();
   }
+}
+
+/** Sizes of the first page's pictures. Their `raw` is only good for reading sizes: the document is closed. */
+export function pdfImages(data: ArrayBuffer, pdfjs: Pdfjs): Promise<PdfImage[]> {
+  return withFirstPageImages(data, pdfjs, (images) => images, []);
+}
+
+/** The person's photo, drawn by `draw` (the interface's canvas) before the document closes; null if there is none. */
+export function pdfPhoto<T>(data: ArrayBuffer, pdfjs: Pdfjs, draw: (image: PdfImage) => T | null): Promise<T | null> {
+  return withFirstPageImages(data, pdfjs, (images) => {
+    const best = pickPhotoCandidate(images);
+    return best ? draw(best) : null;
+  }, null);
 }

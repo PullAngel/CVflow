@@ -5,7 +5,7 @@ import { buildResume } from "../tailor/buildResume";
 import { buildDemoBase, buildDemoProfiles } from "../demo/demoData";
 import { pdfDefinition } from "../export/pdf";
 import { buildDocx } from "../export/docxExport";
-import { pdfImages } from "../import/pdfImages";
+import { pdfImages, pdfPhoto } from "../import/pdfImages";
 import { docxImages } from "../import/docxText";
 import { pickPhotoCandidate } from "../photo";
 import { mergeImport, buildDraft, ExtractedCvSchema } from "../import/cvImport";
@@ -33,6 +33,26 @@ describe("la foto dentro de un PDF", () => {
   it("un CV sin foto no devuelve candidatas", async () => {
     const s = buildResume(buildDemoBase(), buildDemoProfiles()[0]);
     expect(pickPhotoCandidate(await pdfImages(await pdfBytes(s as any), pdfjs))).toBeUndefined();
+  }, 30_000);
+});
+
+describe("pdfPhoto: dibuja la foto antes de cerrar el documento", () => {
+  // In the browser pdfjs hands over an ImageBitmap that dies with the document,
+  // so the drawing has to happen inside, while it is still open.
+  it("le pasa al dibujo la foto elegida y devuelve lo que dibujó", async () => {
+    let closedWhenDrawn: boolean | null = null;
+    let open = true;
+    const spy = { ...pdfjs, getDocument: (o: any) => { const t = pdfjs.getDocument(o); const d = t.destroy.bind(t); t.destroy = async () => { open = false; return d(); }; return t; } } as any;
+    const got = await pdfPhoto(await pdfBytes(withPhoto(pngOf(96, 120))), spy, (img) => { closedWhenDrawn = !open; return `${img.width}x${img.height}`; });
+    expect(got).toBe("96x120");
+    expect(closedWhenDrawn).toBe(false);
+  }, 30_000);
+
+  it("sin foto no dibuja nada", async () => {
+    const s = buildResume(buildDemoBase(), buildDemoProfiles()[0]);
+    let calls = 0;
+    expect(await pdfPhoto(await pdfBytes(s as any), pdfjs, () => { calls++; return "x"; })).toBeNull();
+    expect(calls).toBe(0);
   }, 30_000);
 });
 

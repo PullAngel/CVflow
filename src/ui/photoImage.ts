@@ -1,6 +1,6 @@
 /** Turning a picture into the small square JPEG the Base keeps. Needs a canvas, so it lives here and not in core. */
 import { PHOTO_SIDE, fitSquare, isPhoto, pickPhotoCandidate } from "../core/photo";
-import { pdfImages } from "../core/import/pdfImages";
+import { pdfPhoto } from "../core/import/pdfImages";
 import { docxImages } from "../core/import/docxText";
 
 function toJpeg(source: CanvasImageSource, width: number, height: number): string {
@@ -48,8 +48,7 @@ export async function photoFromCvFile(file: File): Promise<string | null> {
     if (name.endsWith(".pdf")) {
       const pdfjs = await import("pdfjs-dist");
       pdfjs.GlobalWorkerOptions.workerSrc = (await import("pdfjs-dist/build/pdf.worker.min.mjs?url")).default;
-      const best = pickPhotoCandidate(await pdfImages(await file.arrayBuffer(), pdfjs));
-      return best ? rawToPhoto(best.raw) : null;
+      return await pdfPhoto(await file.arrayBuffer(), pdfjs, (best) => rawToPhoto(best.raw));
     }
     if (name.endsWith(".docx")) {
       const sized = await Promise.all((await docxImages(await file.arrayBuffer())).map(async (img) => {
