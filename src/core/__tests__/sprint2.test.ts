@@ -44,12 +44,12 @@ describe("una base, dos CVs muy distintos", () => {
     expect(qaSkills).toContain("SQL");
 
     const secExperience = sec.sections.find((s) => s.sectionId === "experience")!;
-    expect(secExperience.items.some((i) => i.title.includes("Levi's"))).toBe(false);
-    expect(secExperience.items.some((i) => i.title.includes("PC Mail"))).toBe(true);
+    expect(secExperience.items.some((i) => i.title.includes("Moda Andina"))).toBe(false);
+    expect(secExperience.items.some((i) => i.title.includes("Mercado Sur Digital"))).toBe(true);
 
     // Nothing was destroyed: the base still holds everything.
     expect(base.skills.some((s) => s.name === "Metasploit")).toBe(true);
-    expect(base.experiences.some((e) => e.company === "Levi's")).toBe(true);
+    expect(base.experiences.some((e) => e.company === "Moda Andina")).toBe(true);
   });
 
   it("editar la base se propaga a los dos perfiles a la vez", () => {

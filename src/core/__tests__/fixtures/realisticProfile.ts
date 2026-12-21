@@ -1,17 +1,17 @@
 /**
  * A realistic Professional Base with two derived profiles.
  *
- * Modelled on a real pair of CVs from the same person — one QA résumé in
- * Spanish, one cybersecurity résumé in English — because that pair is
- * precisely the product thesis: two very different documents that must come
+ * Modelled on the shape of a real pair of CVs from one person — one QA
+ * résumé in Spanish, one cybersecurity résumé in English — because that pair
+ * is precisely the product thesis: two very different documents that must come
  * from one base without duplicating a single fact.
  *
  * Test data only; never shipped to users (the demo base is separate).
  *
- * PRIVACY: contact details are deliberately placeholders. This file lives in
- * a public repository, so no real phone number, address or email belongs
- * here — the fixture's value is in the *structure* of the career, not in
- * personally identifying data.
+ * PRIVACY: every name, employer, school, course and date here is invented.
+ * This file lives in a public repository, so no real person's data belongs
+ * here — the fixture's value is in the *structure* of the career (two very
+ * different CVs from one base), not in who it describes.
  */
 import { ProfessionalBaseSchema, ProfileSchema, type ProfessionalBase, type Profile } from "../../domain/model";
 
@@ -34,7 +34,7 @@ const ID = {
 export function buildRealisticBase(): ProfessionalBase {
   return ProfessionalBaseSchema.parse({
     personal: {
-      fullName: "Angel Durán",
+      fullName: "Sam Ferreyra",
       headline: "Tester QA",
       email: "correo@ejemplo.test",       // placeholder — see PRIVACY note
       phone: "+00 000 000 0000",          // placeholder
@@ -48,9 +48,9 @@ export function buildRealisticBase(): ProfessionalBase {
       {
         id: ID.expQa,
         role: "Tester QA Manual Funcional",
-        company: "PC Mail",
+        company: "Mercado Sur Digital",
         location: "Remoto",
-        startDate: "2023-10",
+        startDate: "2023-04",
         endDate: null,                     // current role
         summary: "Proyecto e-commerce bajo metodologías ágiles.",
         achievements: [
@@ -65,10 +65,10 @@ export function buildRealisticBase(): ProfessionalBase {
       {
         id: ID.expRetail,
         role: "Sub-líder de Equipo de Ventas",
-        company: "Levi's",
+        company: "Moda Andina",
         location: "Presencial",
-        startDate: "2017-01",
-        endDate: "2023-09",
+        startDate: "2016-05",
+        endDate: "2023-03",
         summary: "Retail y atención al cliente.",
         achievements: [
           { id: "a5", text: "Coordinación operativa del equipo de ventas y soporte en sistemas de gestión comercial.", tags: [] },
@@ -91,14 +91,14 @@ export function buildRealisticBase(): ProfessionalBase {
       },
     ],
     education: [
-      { id: ID.eduTecnicatura, degree: "Tecnicatura en Redes y Ciberseguridad", institution: "IFTS 24", field: "", startDate: "2025", endDate: null, notes: "En curso" },
-      { id: ID.eduTester, degree: "Software Tester QA", institution: "UNeweb", field: "", startDate: "2022", endDate: "2022", notes: "" },
-      { id: ID.eduDesign, degree: "Licenciatura en Diseño Gráfico (3 años completos)", institution: "Universidad Arturo Michelena", field: "", startDate: "2014", endDate: "2017", notes: "" },
+      { id: ID.eduTecnicatura, degree: "Tecnicatura en Redes y Ciberseguridad", institution: "Instituto Superior Técnico N.º 9", field: "", startDate: "2025", endDate: null, notes: "En curso" },
+      { id: ID.eduTester, degree: "Software Tester QA", institution: "Academia QA en línea", field: "", startDate: "2022", endDate: "2022", notes: "" },
+      { id: ID.eduDesign, degree: "Licenciatura en Diseño Gráfico (3 años completos)", institution: "Universidad del Litoral Creativo", field: "", startDate: "2013", endDate: "2016", notes: "" },
     ],
     courses: [
-      { id: ID.courseCs50, name: "CS50's Introduction to Cybersecurity", provider: "HarvardX", year: "2024", url: "", tags: [] },
-      { id: ID.courseDevtools, name: "DevTools para Testers", provider: "Udemy", year: "2023", url: "", tags: [] },
-      { id: ID.courseIa, name: "Introducción a la Inteligencia Artificial", provider: "Crehana", year: "2023", url: "", tags: [] },
+      { id: ID.courseCs50, name: "Introducción a la ciberseguridad", provider: "Curso en línea", year: "2024", url: "", tags: [] },
+      { id: ID.courseDevtools, name: "Herramientas de desarrollador para testers", provider: "Curso en línea", year: "2023", url: "", tags: [] },
+      { id: ID.courseIa, name: "Introducción a la inteligencia artificial", provider: "Curso en línea", year: "2022", url: "", tags: [] },
     ],
     certifications: [],
     languages: [
@@ -117,7 +117,7 @@ export function buildRealisticBase(): ProfessionalBase {
       { id: ID.skMetasploit, name: "Metasploit", category: "tool", tags: [] },
       { id: ID.skOwasp, name: "OWASP Top 10", category: "technical", tags: [] },
     ],
-    interests: ["Ekoparty Security Conference"],
+    interests: ["Conferencias de seguridad informática"],
     availability: "",
     salary: { amount: "", currency: "", period: "month", notes: "" },
     notes: "",
