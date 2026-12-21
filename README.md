@@ -9,8 +9,7 @@ con una IA que **propone** cambios y **nunca inventa** nada que no hayas hecho.
 
 Gratis · Sin cuentas · Tus datos quedan en tu dispositivo · Código abierto (MIT)
 
-<!-- CAPTURA PENDIENTE: docs/capturas/00-portada.png — la pantalla «Adaptar › Una oferta» con un aviso pegado y el CV a la derecha, en modo demo. -->
-> 📷 **Captura pendiente:** pantalla principal con un aviso pegado y el CV adaptado.
+<img src="docs/capturas/01-aviso-y-triage.png" alt="Adaptar: un aviso pegado y, abajo, qué tenés y qué te falta, sin IA" width="820">
 
 </div>
 
@@ -27,7 +26,7 @@ Gratis · Sin cuentas · Tus datos quedan en tu dispositivo · Código abierto (
 | 🧭 **Buscar ofertas** | Busca avisos que encajen con tus perfiles en portales y en las páginas de empleo de las empresas. |
 | 📦 **Paquete listo** | CV en PDF, Word, Markdown o texto; correo, carta y mensaje para quien recluta; tus respuestas guardadas para los formularios. |
 
-<!-- CAPTURA PENDIENTE: docs/capturas/01-propuestas.png — lista de propuestas con el antes y el después, una aceptada y una pendiente. -->
+<!-- CAPTURA PENDIENTE: docs/capturas/05-propuestas.png — lista de propuestas con el antes y el después. Necesita la IA activa (clave de Gemini o CVFlow con Claude). -->
 > 📷 **Captura pendiente:** propuestas de la IA con el antes y el después.
 
 ---
@@ -62,25 +61,24 @@ La clave queda solo en tu dispositivo y viaja únicamente a Google, en tus propi
 
 **1. Cargá tu CV una vez.** En **Mi perfil › Mis datos**, tocá *Importar CV* y subí tu PDF o Word. Revisá lo que leyó; el medidor te dice qué falta.
 
-<!-- CAPTURA PENDIENTE: docs/capturas/02-mis-datos.png — «Mi perfil › Mis datos» con el medidor de completitud, en modo demo. -->
-> 📷 **Captura pendiente:** Mis datos con el medidor de completitud.
+<img src="docs/capturas/02-mis-datos.png" alt="Mis datos: el medidor de completitud y la experiencia laboral" width="820">
 
-**2. Creá un perfil.** En **Mi perfil › Perfiles y CV**, armá uno por tipo de puesto. Ya ves el CV resultante.
+**2. Creá un perfil.** En **Mi perfil › Perfiles y CV**, armá uno por tipo de puesto. Con *Vista* ves el CV resultante.
+
+<img src="docs/capturas/03-vista-cv.png" alt="Vista previa del CV de un perfil" width="820">
 
 **3. Traé el aviso.** En **Adaptar › Una oferta**:
    - **Pegá el texto** del aviso (la forma principal), o
    - **subí una captura** de pantalla del aviso, o
-   - pegá el **link**, solo en portales que se pueden leer: Bumeran, ZonaJobs, Computrabajo Argentina, Get on Board, Lever, Workday y DameTrabajo. LinkedIn, Indeed y Glassdoor no dejan leer sus avisos así: copiá el texto o subí una captura.
+   - en **CVFlow con Claude**, pegá el **link**, solo en portales que se pueden leer: Bumeran, ZonaJobs, Computrabajo Argentina, Get on Board, Lever, Workday y DameTrabajo. LinkedIn, Indeed y Glassdoor no dejan leer sus avisos así: copiá el texto o subí una captura.
 
-<!-- CAPTURA PENDIENTE: docs/capturas/03-traer-aviso.png — las opciones Pegar texto, Subir captura y Link. -->
-> 📷 **Captura pendiente:** las tres formas de traer un aviso.
+Apenas pegás el aviso, sin IA, ves qué tenés, qué te falta y si el aviso tiene señales raras (la captura de arriba).
 
 **4. Revisá las propuestas.** Mirá si vale la pena, respondé lo que la IA pregunte y aceptá o rechazá cada cambio.
 
 **5. Exportá y enviá.** Bajá el CV en PDF o Word, copiá el correo o la carta, y tocá *Guardar como enviada* para llevar tu historial.
 
-<!-- CAPTURA PENDIENTE: docs/capturas/04-exportar.png — el paquete de postulación con los botones de exportar. -->
-> 📷 **Captura pendiente:** el paquete de postulación listo para exportar.
+<img src="docs/capturas/04-exportar.png" alt="Revisión final: exportar el CV en PDF, DOCX, Markdown o texto" width="820">
 
 ### Buscar ofertas
 
@@ -88,8 +86,10 @@ En **Adaptar › Buscar ofertas**, CVFlow busca avisos que encajen con tus perfi
 
 La casilla **Búsqueda profunda optimizada** hace una búsqueda aparte por grupo (hasta 4): encuentra más avisos, pero **gasta más uso de tu plan** y tarda más.
 
-<!-- CAPTURA PENDIENTE: docs/capturas/05-buscar.png — «Buscar ofertas» con los grupos y la casilla de búsqueda profunda. -->
+<!-- CAPTURA PENDIENTE: docs/capturas/06-buscar.png — «Buscar ofertas» con los grupos y la casilla de búsqueda profunda. Necesita la IA activa. -->
 > 📷 **Captura pendiente:** Buscar ofertas con la casilla de búsqueda profunda.
+
+Las capturas usan el ejemplo de la app (Alex Rivera, ficticio) y un aviso inventado.
 
 ### ¿Querés probar sin cargar tus datos?
 
