@@ -44,8 +44,8 @@ Estos principios priman sobre cualquier preferencia estética o de conveniencia 
 | P1 | **Local-first** | Todos los datos del usuario viven en su dispositivo (IndexedDB). No existe backend propio. Debe funcionar sin conexión salvo las llamadas a IA. |
 | P2 | **Gratuito sin fricción** | Cero cuentas, cero suscripciones, cero pagos obligatorios. El único costo posible es el uso opcional (y con capa gratuita) de la API de un proveedor de IA, pagado por el propio usuario con su propia clave. |
 | P3 | **La Base Profesional es la única fuente de verdad** | Ningún CV, carta o correo es un documento independiente. Todo se deriva de la base. Editar la base debe propagarse a todo lo derivado, salvo excepción explícita del usuario. |
-| P4 | **La IA nunca inventa** | La IA puede reordenar, resumir y reformular contenido existente. Nunca puede introducir experiencia, tecnología, logro o dato que no exista en la base. Esta regla se aplica dos veces: en el prompt (petición) y en un validador local (garantía). |
-| P5 | **La IA propone, el usuario decide** | Ningún cambio se aplica automáticamente. Cada propuesta de la IA se muestra como una unidad revisable — aceptar, rechazar o editar — antes de tocar el CV final. |
+| P4 | **La IA nunca inventa** | La IA puede reordenar, resumir y reformular contenido existente. Nunca puede introducir experiencia, tecnología, logro o dato que no exista en la base. Esta regla se aplica dos veces: en el prompt (petición) y en un control local (garantía) con tres salidas: pasa, le pregunta a la persona con su propia línea al lado, o se frena. |
+| P5 | **La IA propone, el usuario decide** | Lo único que se aplica solo es el orden de las propias líneas de la persona, a la vista y reversible; «Revisar todo» en Ajustes también lo apaga. Ningún texto se aplica sin su sí. Cada propuesta de la IA se muestra como una unidad revisable — aceptar, rechazar o editar — antes de tocar el CV final. |
 | P6 | **Contexto mínimo hacia la IA** | Solo se envía al proveedor de IA la información estrictamente necesaria para la tarea. Nombre completo, teléfono, email, expectativa salarial y notas privadas nunca se incluyen en un prompt, sin excepción. |
 | P7 | **Nunca romperse por decisiones externas** | Si el proveedor de IA retira, renombra o cambia el comportamiento de un modelo, la aplicación debe detectarlo, explicarlo con claridad y guiar al usuario a una solución — nunca fallar en silencio ni con un mensaje engañoso. |
 | P8 | **Compatibilidad ATS por defecto** | Todo CV exportado debe ser legible por sistemas de seguimiento de candidatos: texto real seleccionable, sin tablas ni columnas ni iconos, metadatos limpios. |
@@ -213,7 +213,7 @@ Añadir un nuevo proveedor de IA (OpenAI, Claude, Ollama, OpenRouter) debe reque
 
 **Requisitos funcionales:**
 - Reordenar secciones (arriba/abajo) y ocultarlas/mostrarlas individualmente.
-- Definir prioridad de habilidades como lista ordenada; las no listadas se ordenan alfabéticamente a continuación.
+- Definir prioridad de habilidades como lista ordenada; las no listadas siguen en el orden en que la persona las cargó.
 - Incluir/excluir ítems de la base específicos por perfil (ej. una experiencia de retail no aparece en el perfil "QA + SQL").
 - Permitir un texto alternativo (`textOverride`) por ítem, específico del perfil, sin alterar el texto de la base.
 - Definir palabras prohibidas para ese perfil (la IA nunca las usará; ver 7.6).
@@ -296,12 +296,20 @@ Este es el camino crítico que determina si se cumple el objetivo de cinco minut
 
 **Propósito:** que "la IA nunca inventa" (P4) sea una garantía estructural, no una promesa del prompt.
 
-**Requisitos del validador (aplicado localmente, sin IA, a cada propuesta antes de mostrarla):**
-1. Construir un vocabulario de tecnologías/herramientas/habilidades a partir de la base real del usuario.
-2. Rechazar cualquier propuesta cuyo texto final introduzca un término que parezca una tecnología o herramienta y que no exista en ese vocabulario ni en el texto original que reemplaza.
-3. Rechazar cualquier propuesta cuyo texto final contenga una palabra definida como prohibida en las reglas del perfil.
-4. Limitar la cantidad total de propuestas aceptadas al máximo configurado en el perfil (`maxAutoChanges`).
-5. Para el tipo de cambio "incluir un ítem excluido por el perfil": el texto insertado debe provenir de un catálogo resuelto localmente a partir de la base real (nunca del texto que la IA haya podido escribir para ese ítem). Un `id` de ítem que no exista en la base debe descartarse.
+**Requisitos del control (`core/tailor/guard.ts`, local, sin IA, sobre cada texto antes de mostrarlo):**
+1. Leer el texto completo, en minúsculas o mayúsculas y de cualquier oficio, y compararlo con las líneas de la persona.
+2. **Frenar** productos, tecnologías, cifras, años, títulos, matrículas, certificaciones y niveles de idioma sin respaldo. Un toque nunca los autoriza: se escriben en la Base. Una cifra tiene que salir del mismo ítem y del mismo contexto.
+3. **Preguntar** cuando la palabra dudosa está junto a algo que sí es de la persona, mostrando su línea. «Sí, es así» queda en `base.equivalences`, atado a esa línea: si la línea cambia o se borra, deja de valer.
+4. Una respuesta negativa («nunca usé X») no respalda X. Lo que se está aprendiendo solo aparece con «en formación».
+5. Rechazar palabras prohibidas del perfil, comparadas como palabras enteras.
+6. Una reescritura sin destino, o cuyo «antes» no coincide con una línea del CV, se descarta.
+7. `maxAutoChanges` conserva las propuestas que más responden al aviso, no las primeras.
+8. «Incluir» solo inserta contenido de la Base, por su `id`. Un `id` inexistente se descarta.
+9. Lo frenado por sus palabras vuelve a la IA una sola vez, y lo corregido pasa por el mismo control.
+
+**Cambios sin IA (`core/tailor/localChanges.ts`):** orden de habilidades, logros y proyectos, titular «Objetivo: puesto» e inclusión de lo que el perfil oculta y el aviso pide. Los trabajos siempre van por fecha, el actual primero. Un cargo que se tuvo nunca se modifica.
+
+**Tabla de requisitos (`core/match/`):** cada requisito lleva la frase del aviso, su exigencia (excluyente, obligatorio, deseable o mencionado), la línea que lo demuestra y un veredicto. `matched` y `missing` salen de esta tabla, no de la IA. Permiso, turnos, movilidad y ubicación se comparan en el dispositivo y no forman parte de lo que la app agrega a los envíos.
 
 **Requisito de transparencia:** las propuestas descartadas por el validador deben mostrarse al usuario junto con el motivo del descarte. Nunca deben desaparecer en silencio — eso generaría desconfianza sobre por qué el CV final no coincide con lo esperado.
 

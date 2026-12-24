@@ -16,7 +16,7 @@ Sin servidor propio, sin cuentas, sin cobro. Los datos viven solo en el disposit
 
 ## Estado real ahora mismo
 
-**Versión:** 1.5.0 en `dev`, sin publicar (`main` sigue en 1.2.8). Suma importación de PDF, medidor de completitud, triage del aviso, banco de respuestas y paquete de postulación: 164 pruebas. Falta probarla con Gemini real, un CV real y un teléfono. El detalle está en `CHANGELOG.md`; el texto de abajo sobre la 1.4.0 es historia.
+**Versión:** 1.6.0 en `dev`, sin publicar (`main` sigue en la 1.5.0). Motor de adaptación nuevo, etapas 0 a 3 (ver abajo y `CHANGELOG.md`). Falta que Angel lo pruebe con avisos reales y Claude real, y en un teléfono. Siguen las etapas 4 a 6 (ver `docs/PENDIENTES.md`); el texto de abajo sobre la 1.4.0 es historia.
 
 **Esto es lo más importante de todo el archivo:** el proyecto se construyó y verificó extensamente por lectura y por tipos, pero **recién esta semana se ejecutó por primera vez con dependencias reales**, en la máquina del usuario (Windows). Esa primera ejecución encontró y corrigió tres bugs genuinos que ninguna revisión de código había detectado:
 
@@ -53,12 +53,18 @@ Cualquier cambio que proponga debe respetar esto, sin excepción:
 1. **Local-first.** Todo en el dispositivo del usuario. Cero servidor propio.
 2. **Gratuito sin fricción.** Cero cuentas, cero pagos obligatorios de CVFlow.
 3. **La Base Profesional es la única fuente de verdad.** Ningún documento generado es independiente. Editar la base se propaga a todo lo derivado.
-4. **La IA nunca inventa.** Puede reordenar, resumir, reformular contenido existente. Nunca introduce experiencia, tecnología o dato que no exista en la base. Esta regla se aplica dos veces: en el prompt Y en un validador local (`validateProposals`, con la evidencia en `src/core/tailor/evidence.ts`). Es una heurística: bloquea tecnologías, nombres y cifras sin respaldo y marca inflaciones de rol, pero la revisión del usuario sigue siendo necesaria.
-5. **La IA propone, el usuario decide.** Ningún cambio se aplica sin revisión visible. (Los reordenamientos de bajo riesgo llegan pre-aceptados desde el Sprint 2, pero siguen siendo visibles y revertibles — ver `proposalRisk()`.)
+4. **La IA nunca inventa.** Puede reordenar, resumir, reformular contenido existente. Nunca introduce experiencia, tecnología o dato que no exista en la base. Esta regla se aplica dos veces: en el prompt Y en un validador local (`validateProposals`, con el control en `src/core/tailor/guard.ts`), que tiene tres salidas: pasa, pregunta con la línea de la persona al lado, o frena. Un toque nunca autoriza productos, cifras, años, títulos, matrículas, certificaciones ni nivel de idioma. Es una heurística: la revisión del usuario sigue siendo necesaria.
+5. **La IA propone, el usuario decide.** Ningún cambio se aplica sin revisión visible. (Solo los reordenamientos de sus propias líneas llegan pre-aceptados, visibles y revertibles — ver `proposalRisk()`. Un recorte no: puede borrar la única prueba de algo.)
 6. **Contexto mínimo hacia la IA.** Nombre completo, teléfono, email, salario y notas privadas nunca se envían a la IA. Ver `redactBase()` en `src/core/prompt/PromptEngine.ts`, cubierto por test.
 7. **Nunca romperse por decisiones externas.** Si el proveedor de IA retira un modelo, se detecta, se explica con claridad y se guía a elegir otro (Model Discovery, sin nombres de modelo hardcodeados en ningún lado).
 8. **Compatibilidad ATS por defecto.** Una columna, sin tablas ni iconos, texto real seleccionable, metadatos limpios.
 9. **Mantenibilidad a diez años.** Código claro por sobre ingenioso. Comentarios que expliquen el *por qué*, no el *qué*.
+
+---
+
+## Motor de adaptación (diciembre de 2026)
+
+`core/match/` arma una tabla: requisito del aviso → línea de la persona que lo prueba → veredicto. De ahí salen el triage, las preguntas, los cambios sin IA (`tailor/localChanges.ts`), lo que se le pide a la IA y la cobertura final (`tailor/coverage.ts`). `src/core/__tests__/bank/` mide el motor con personas ficticias y avisos fijos: no cambies sus etiquetas ni el vocabulario para que una prueba pase, y no ajustes nada a `holdout.ts`. `BANCO=1 npx vitest run src/core/__tests__/bank` muestra el detalle.
 
 ---
 

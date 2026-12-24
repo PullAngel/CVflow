@@ -23,4 +23,28 @@ describe("PDF exportado", () => {
     const read = await render(s);
     expect(read).toContain("Perfil con flujos y específica oficina workflow");
   }, 30_000);
+
+  it("18. releído, trae nombre, titular y contacto arriba, y cada trabajo con lo suyo", async () => {
+    const s = { ...base, headline: "Objetivo: Analista QA · Tester" };
+    const read = (await render(s)).replace(/\s+/g, " ");
+    const at = (t: string) => read.indexOf(t.replace(/\s+/g, " "));
+    const jobs = s.sections.find((x) => x.sectionId === "experience")!.items;
+    expect(at(s.fullName)).toBeGreaterThanOrEqual(0);
+    expect(at(s.headline)).toBeGreaterThan(at(s.fullName));
+    expect(at(s.contactLine.split(" · ")[0])).toBeGreaterThan(at(s.fullName));
+    expect(at(s.contactLine.split(" · ")[0])).toBeLessThan(at(s.sections[0].title));
+    jobs.forEach((j, i) => {
+      const next = jobs[i + 1] ? at(jobs[i + 1].title) : Infinity;
+      expect(at(j.title)).toBeGreaterThan(0);
+      for (const b of j.bullets) { expect(at(b)).toBeGreaterThan(at(j.title)); expect(at(b)).toBeLessThan(next); }
+    });
+  }, 30_000);
+
+  it("un trabajo más largo que una hoja llega entero", async () => {
+    const s = structuredClone(base);
+    const job = s.sections.find((x) => x.sectionId === "experience")!.items[0];
+    job.bullets = Array.from({ length: 80 }, (_, i) => `Logro número ${i + 1} de una lista larga`);
+    const read = await render(s);
+    for (const n of [1, 40, 60, 80]) expect(read).toContain(`Logro número ${n} de una lista larga`);
+  }, 30_000);
 });

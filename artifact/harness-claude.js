@@ -29,6 +29,15 @@
   const offer = (extra) => JSON.stringify(Object.assign({ found: true, sourceUrl: "", title: "QA Analyst", company: "Acme", location: "Remoto", postedAt: day(2), status: "open", statusEvidence: "", text: "Buscamos QA con Postman y SQL.", pide: ["Carta de presentación"], isJobPosting: true }, extra));
 
   function answer(input, opts) {
+    // Tailoring: a good change, one that needs the person's word and one that must be stopped.
+    if (input.includes("sinRespaldo")) return { text: "[]", modelApplied: opts.model };
+    if (input.includes("=== CV ACTUAL")) {
+      const cv = JSON.parse(input.split("=== CV ACTUAL (resuelto desde la base) ===\n")[1].split("\n")[0]);
+      const item = (cv.sections.find((s) => s.sectionId === "experience") || { items: [] }).items[0];
+      const line = item && item.bullets[0];
+      const change = (after, description) => ({ kind: "rewrite-item", section: "experience", itemId: item.id, description, reason: "Simulado", before: line, after, orderedList: [], answers: ["SQL"] });
+      return { modelApplied: opts.model, text: JSON.stringify(line ? [change(line.replace(/\.$/, "") + " en producción.", "Una palabra dudosa"), change("Administré Kubernetes en 3 nubes.", "Un invento")] : []) };
+    }
     if (input.includes("Transcribes un CV")) return { text: JSON.stringify(spanishCv) };
     if (input.includes("Traduces textos de un CV")) {
       // Plumbing only: returns each text marked, keeping its figures and names.

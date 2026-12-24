@@ -12,7 +12,7 @@ import {
 import { baseLines } from "../match/lines";
 import { keyRows, lineWeight, type Row } from "../match/matrix";
 import { namesOf } from "../match/requirements";
-import { contentStems, keyStems, plain, says } from "../match/words";
+import { contentStems, keyStems, plain, says, stem } from "../match/words";
 import type { ItemCatalog } from "./proposals";
 import { checkText, guardContext } from "./guard";
 
@@ -36,10 +36,15 @@ export const snapshotText = (s: ResumeSnapshot) =>
 const REGULATED = /enfermer|m[eé]dic[oa]\b|abogad|contador|arquitect|psic[oó]log|ingenier|farmac|kinesi|odont|escriban|licenciad|matriculad|docente|profesor/i;
 const LEVEL = /\b(?:semi[ -]?senior|senior|junior|ssr|sr|jr|trainee|lead|tier \d|nivel \d|l[123])\b\.?/gi;
 
+const ACRONYM = /^(?:soc|noc|qa|it|ti|sql|sap|uti|uci|rrhh|hr|ux|ui|bi|erp|crm|iam|siem|pc)$/i;
+
 /** "Analista SOC JR - Remoto (Plazo fijo)" → "Analista SOC". */
 export function cleanTitle(title: string): string {
-  return title.replace(/\([^)]*\)?/g, " ").split(/\s[-–|·]\s|\s*\|\s*/)[0].replace(LEVEL, " ")
+  const name = title.replace(/\([^)]*\)?/g, " ").split(/\s[-–|·]\s|\s*\|\s*|\s(?:zona|para importante|en)\s/i)[0].replace(LEVEL, " ")
     .replace(/[\s,/-]+$/, "").replace(/\s+/g, " ").trim();
+  // Shouted titles are common; a CV headline is not shouted. Acronyms stay.
+  return /\p{Ll}/u.test(name) || name.length < 6 ? name
+    : name.toLowerCase().replace(/\p{L}+/gu, (w, at: number) => (ACRONYM.test(w) ? w.toUpperCase() : at ? w : w.charAt(0).toUpperCase() + w.slice(1)));
 }
 
 /**
@@ -48,7 +53,12 @@ export function cleanTitle(title: string): string {
  * carries the word "Objetivo", so it cannot be read as a job they had.
  */
 export function headlineFor(title: string, current: string, base: ProfessionalBase, language: "es" | "en"): { after: string; reason: string } | null {
-  const target = cleanTitle(title);
+  // "Enfermeros/as" names many people, not what one person is looking for.
+  if (/\/(?:as|os)\b/i.test(title)) return null;
+  // "Operario/a": in the form the person already uses for themselves.
+  const mine = [current, ...base.experiences.map((e) => e.role)].join(" ").match(/\p{L}+/gu) ?? [];
+  const target = cleanTitle(title).replace(/(\p{L}+)\/[ao]\b/giu, (whole, word: string) =>
+    mine.find((m) => stem(m) === stem(word))?.toLowerCase().replace(/^\p{Ll}/u, (c) => (/^\p{Lu}/u.test(word) ? c.toUpperCase() : c)) ?? whole);
   const asked = keyStems(target);
   if (!asked.length || target.length > 60) return null;
   const covers = (text: string) => { const own = contentStems(text); return asked.every((s) => own.includes(s)); };

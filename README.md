@@ -99,8 +99,8 @@ En **Ajustes › Modo demo**, cargá a "Alex Rivera", un QA ficticio con dos per
 
 ## Lo que CVFlow no hace nunca
 
-- **No inventa.** Puede reordenar, resumir o reformular lo que ya está en tu Base. Una tecnología, empresa o cifra que no tengas se bloquea antes de llegar a vos.
-- **No aplica cambios solo.** Todo cambio se ve y se puede deshacer.
+- **No inventa.** Puede reordenar, resumir o reformular lo que ya está en tu Base. Una tecnología, título o cifra que no tengas se frena; si solo es otra forma de nombrar algo tuyo, te lo pregunta con tu línea al lado.
+- **No cambia tus textos solo.** Lo único que se aplica sin preguntar es el orden de tus propias líneas, y se puede deshacer.
 - **No manda tus datos personales a la IA.** Tu nombre completo, email, teléfono, salario y notas privadas quedan fuera de todo lo que se envía.
 - **No tiene servidor.** No hay cuentas ni telemetría. Tocá **Ajustes › Exportar respaldo** de vez en cuando: si borrás los datos del navegador, se pierden.
 

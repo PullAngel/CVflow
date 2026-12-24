@@ -158,6 +158,11 @@ describe("titular", () => {
   it("si ya tuviste ese puesto, va sin «Objetivo»", () => {
     expect(headlineFor("Tester QA Ssr", "Soporte", base, "es")!.after).toBe("Tester QA · Soporte");
   });
+  it("usa la forma que la persona usa para sí misma y no grita", () => {
+    const own = ProfessionalBaseSchema.parse({ experiences: [{ id: "v", role: "Vendedora", company: "x", startDate: "2021" }] });
+    expect(headlineFor("VENDEDOR/A DE TIENDA - Zona Norte", "Moza", own, "es")!.after).toBe("Objetivo: Vendedora de tienda · Moza");
+    expect(headlineFor("Enfermeros/as de UTI", "Enfermera", own, "es")).toBeNull();
+  });
   it("no pone una profesión con título que no tienes", () => {
     expect(headlineFor("Licenciada en Enfermería", "Tester QA", base, "es")).toBeNull();
   });

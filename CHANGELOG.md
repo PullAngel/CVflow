@@ -2,6 +2,39 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es/). Versionado [SemVer](https://semver.org/lang/es/).
 
+## [1.6.0] — el motor responde a lo que pide cada aviso (en `dev`, sin publicar)
+
+Etapas 0 a 3 del plan aceptado por Angel el 2026-12-24. Medido con `src/core/__tests__/bank/`: 6 personas ficticias y 18 avisos.
+
+| Medida | 1.5.0 | 1.6.0 |
+|---|---|---|
+| Frases falsas que pasan (de 37) | 22 | 0 (2 preguntan) |
+| Frases verdaderas frenadas (de 27) | 11 | 0 |
+| Requisitos con el veredicto correcto (de 104) | 54 | 102 |
+| Primera viñeta responde al aviso (de 18) | 4 | 15 |
+
+Con frases de reserva, escritas después de ajustar y medidas una vez a ciegas: 0 de 19 falsas pasan (antes 6) y 3 de 16 verdaderas se frenaban (antes 2); esos tres casos se corrigieron después.
+
+### Agregado
+- **Tabla de requisitos** con la frase del aviso, exigencia, variantes y la línea que lo prueba. «¿Vale la pena?» cuenta aparte obligatorios y deseables y muestra «Puede dejarte afuera»: años, idioma, título, matrícula, permiso, ubicación y turnos.
+- **Control de tres salidas**: pasa, pregunta con tu línea al lado, o frena. Lo que confirmas queda en Experiencia › Lo que confirmaste, y se puede quitar.
+- **Cambios sin IA**: orden de habilidades, logros y proyectos, titular como objetivo y sumar lo que el perfil oculta y el aviso pide.
+- **Preguntas con tres respuestas** (Sí, lo hice; Lo estoy aprendiendo; No). «En formación» sale siempre con su aclaración.
+- **Reparación**: lo frenado por sus palabras vuelve a la IA una sola vez.
+- **Haiku con esfuerzo alto** al analizar, proponer, reparar y redactar. Ajustes muestra qué modelo respondió, cuánto tardó y cuánto texto viajó. «Comparar con Sonnet» en la revisión.
+- «Lo que pide el aviso, en este CV», antes de exportar. Aviso si la oferta y el perfil están en idiomas distintos. Trabajos que cuentan como experiencia, por perfil. Banco de respuestas con permiso, turnos y movilidad.
+
+### Corregido
+- Los años se cuentan por rubro. Antes 3 de QA y 6 de comercio daban «9 años».
+- Importar no supone: un trabajo sin fecha de fin queda por confirmar (antes «Actualidad») y un idioma sin nivel queda sin nivel (antes «intermedio»).
+- «Nunca usé Kubernetes» ya no autoriza Kubernetes. Una cifra de un logro ya no respalda otra afirmación.
+- Prohibir «Java» ya no frena «JavaScript». Una reescritura sin destino ya no reemplaza la descripción del puesto.
+- El límite de cambios conserva los que más responden al aviso.
+- Un trabajo más largo que una hoja ya no pierde texto en el PDF. El trabajo actual va primero.
+
+### Pruebas existentes que cambiaron de expectativa
+- `baseModel.test.ts`, grupos de habilidades: «Nmap, Wireshark» pasa a «Wireshark, Nmap», y «Git, SQL» a «SQL, Git». Antes el orden era alfabético; ahora es el que cargó la persona.
+
 ## [1.5.0] — la Base guarda lo que trae un CV real (en `dev`, sin publicar)
 
 ### Eliminado (2026-12-18, con el sí de Angel)

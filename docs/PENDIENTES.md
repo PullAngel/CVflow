@@ -3,7 +3,21 @@
 Lista viva de lo que está decidido y todavía no se hizo, con el detalle suficiente para
 retomarlo sin depender de ninguna conversación. Lo hecho se mueve a `CHANGELOG.md`.
 
-Última actualización: 2026-12-18 (rama `dev`).
+Última actualización: 2026-12-24 (rama `dev`).
+
+## 0. Motor de adaptación: etapas 4 a 6
+
+Las etapas 0 a 3 están en `dev` (1.6.0). Antes de seguir, Angel las prueba con avisos reales.
+
+- **Por mirar con Claude real:** si Haiku en esfuerzo alto alcanza o conviene Sonnet
+  («Comparar con Sonnet» en la revisión), cuánto tarda y cuántas propuestas se frenan.
+- **Etapa 4, control antes de exportar:** relectura del propio PDF, ortografía, meses
+  faltantes, siglas, enlaces en certificaciones, «Estricto», foto apagada al empezar y dos
+  páginas cuando el contenido responde al aviso.
+- **Etapa 5:** cartas y mensajes con hechos del aviso, seguimiento y canal por postulación.
+- **Etapa 6:** textos para LinkedIn y `cv.json`.
+- **No hecho de la etapa 3:** que la IA deje un hueco `[cifra]` para completar. Por ahora las
+  cifras se agregan editando el texto.
 
 ## 1. Hecho el 2026-12-18 en `dev`, falta probarlo en pantalla
 
