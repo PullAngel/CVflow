@@ -1,0 +1,7 @@
+{
+  "motor": "dev 1d7ec9e, medido el 24/12/2026 con score.ts, antes de escribir el motor nuevo",
+  "falsas": { "total": 37, "pasa": 22, "pregunta": 2, "frena": 13 },
+  "verdaderas": { "total": 27, "pasa": 15, "pregunta": 1, "frena": 11 },
+  "requisitos": { "total": 104, "vistos": 91, "veredicto": 54, "tipo": 58, "falsoSi": 3 },
+  "primeraVineta": { "total": 18, "bien": 4 }
+}
