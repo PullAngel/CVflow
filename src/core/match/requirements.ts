@@ -232,6 +232,7 @@ export function readRequirements(posting: string, own: string[] = []): Requireme
   const lines = posting.split("\n").map(tidy).filter(Boolean);
   let section: Section = "none";
   const titleWords = new Set<string>();
+  let title = "";
 
   const push = (r: Omit<Requirement, "id">) => {
     const same = out.find((x) => x.area === r.area && (r.area !== "habilidad" && r.area !== "personal"
@@ -253,6 +254,7 @@ export function readRequirements(posting: string, own: string[] = []): Requireme
     // The first line of several is the job's name, not a request.
     if (i === 0 && lines.length > 1 && line.split(/\s+/).length <= 14 && !/[.:]$/.test(line) && !TRIGGER.test(line)) {
       contentStems(line).forEach((s) => titleWords.add(s));
+      title = line;
       return;
     }
     if (section === "skip") return;
@@ -298,7 +300,9 @@ export function readRequirements(posting: string, own: string[] = []): Requireme
     if (taken) return;
     const terms = asked ? termsOf(quote, sec !== "none" && sec !== "other", own) : named(quote, own);
     // The job's own name repeated in the text is not something it asks for.
-    const fresh = terms.filter((t) => !keyStems(t.term).every((s) => titleWords.has(s)) || (asked && TRIGGER.test(quote)));
+    const isJob = (t: Term) => keyStems(t.term).every((s) => titleWords.has(s)) || (title && sameTerm(title, t.term))
+      || conceptsIn(title).some((c) => c.concept.same.some((n) => plain(n) === plain(t.term)));
+    const fresh = terms.filter((t) => !isJob(t) || (asked && TRIGGER.test(quote)));
     for (const t of fresh) push({ quote, term: t.term, kind, area: "habilidad", variants: t.variants });
     if (!terms.length && asked && sec !== "none") push({ quote, term: short(quote), kind, area: "personal", variants: [] });
   }

@@ -241,11 +241,15 @@ export function checkText(text: string, ctx: GuardContext, itemId = "", before =
   };
   const proves = (names: string[], lines: Line[]) => names.some((n) => lines.some((l) => says(l.text, n)));
 
+  // The person listed it as another name for a skill of theirs: one tap settles it.
+  const aliasFor = (names: string[]) => ctx.base.skills.find((s) => !s.learning && s.aliases.some((a) => names.some((n) => says(a, n))));
+
   const products = productsIn(rest);
   const concepts = conceptsIn(rest);
   for (const p of products) {
     settle(p);
-    if (!proves(provenBy(p), solid)) out.blocked.push(p);
+    const alias = aliasFor([p]);
+    if (!proves(provenBy(p), solid)) { if (alias) out.confirm.push({ term: p, source: alias.name }); else out.blocked.push(p); }
     else if (ofItem.length && !proves(provenBy(p), scope)) out.warnings.push(p);
   }
   for (const { concept, name } of concepts) {
@@ -261,8 +265,7 @@ export function checkText(text: string, ctx: GuardContext, itemId = "", before =
     }
     if (tokens(name).filter((t) => !isStop(t)).every((t) => have.has(t.stem)) && tokens(name).length > 1) { settle(name); continue; }
     settleAll();
-    // The person listed it as another name for a skill of theirs: one tap settles it.
-    const alias = ctx.base.skills.find((s) => s.aliases.some((a) => names.some((n) => says(a, n))));
+    const alias = aliasFor(names);
     if (alias) out.confirm.push({ term: name, source: alias.name });
     else out.blocked.push(name);
   }
