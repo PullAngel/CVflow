@@ -19,7 +19,7 @@
 import { z } from "zod";
 import type { AIMessage } from "../ai/AIProvider";
 import type { Preferences, ProfessionalBase, Profile } from "../domain/model";
-import { monthsWorked } from "../kit/answers";
+import { countedJobs, monthsOf } from "../match/years";
 import { buildResume } from "../tailor/buildResume";
 import { fitFor } from "../triage/triage";
 import { isCurrent } from "../offer/expiry";
@@ -31,13 +31,22 @@ export interface SearchAngle {
   profileName: string;
   title: string;
   skills: string[];
-  seniority: "junior" | "semi" | "senior";
+  /** "" when neither the profile nor its jobs say it: better not to say than to guess. */
+  seniority: "" | "junior" | "semi" | "senior";
   languages: string[];
 }
 
+/** What the profile says of itself wins; otherwise, the months in jobs of its own field. */
+function seniorityOf(base: ProfessionalBase, profile: Profile, today: Date): SearchAngle["seniority"] {
+  const said = `${profile.name} ${profile.rules.headlineOverride || base.personal.headline}`;
+  if (/semi[ -]?senior|\bssr\b/i.test(said)) return "semi";
+  if (/\bsenior\b|\bsr\b/i.test(said)) return "senior";
+  if (/junior|\bjr\b|trainee|entry|primer empleo/i.test(said)) return "junior";
+  const months = monthsOf(countedJobs(base, profile).jobs, today);
+  return !months ? "" : months < 24 ? "junior" : months < 60 ? "semi" : "senior";
+}
+
 export function searchAngles(base: ProfessionalBase, profiles: Profile[], today = new Date()): SearchAngle[] {
-  const months = monthsWorked(base, today);
-  const seniority = months < 24 ? "junior" : months < 60 ? "semi" : "senior";
   const latest = [...base.experiences].sort((a, b) => b.startDate.localeCompare(a.startDate))[0];
   return profiles.map((profile) => {
     const snapshot = buildResume(base, profile);
@@ -49,7 +58,7 @@ export function searchAngles(base: ProfessionalBase, profiles: Profile[], today 
       profileName: profile.name,
       title: profile.rules.headlineOverride || base.personal.headline || latest?.role || "",
       skills: skills.slice(0, 6),
-      seniority,
+      seniority: seniorityOf(base, profile, today),
       languages: base.languages.map((l) => l.name),
     };
   });
@@ -88,7 +97,7 @@ export function buildSearchPrompt(
   // What was ticked for this search wins over the standing preference.
   const modes = (filters.modes.length ? filters.modes : prefs.modes).map((m) => MODES[m]).join(" o ");
   const lines = angles.map((a, i) =>
-    `${i + 1}. ${a.title || "(sin título)"} · nivel ${a.seniority} · habilidades: ${a.skills.join(", ") || "—"}`);
+    `${i + 1}. ${a.title || "(sin título)"} ·${a.seniority ? ` nivel ${a.seniority} ·` : ""} habilidades: ${a.skills.join(", ") || "—"}`);
   const today = new Date(now);
   const day = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
   return [

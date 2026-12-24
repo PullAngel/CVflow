@@ -1,7 +1,53 @@
 {
   "motor": "dev 1d7ec9e, medido el 24/12/2026 con score.ts, antes de escribir el motor nuevo",
-  "falsas": { "total": 37, "pasa": 22, "pregunta": 2, "frena": 13 },
-  "verdaderas": { "total": 27, "pasa": 15, "pregunta": 1, "frena": 11 },
-  "requisitos": { "total": 104, "vistos": 91, "veredicto": 54, "tipo": 58, "falsoSi": 3 },
-  "primeraVineta": { "total": 18, "bien": 4 }
+  "falsas": {
+    "total": 37,
+    "pasa": 22,
+    "pregunta": 2,
+    "frena": 13
+  },
+  "verdaderas": {
+    "total": 27,
+    "pasa": 15,
+    "pregunta": 1,
+    "frena": 11
+  },
+  "requisitos": {
+    "total": 104,
+    "vistos": 91,
+    "veredicto": 54,
+    "tipo": 58,
+    "falsoSi": 3
+  },
+  "primeraVineta": {
+    "total": 18,
+    "bien": 4
+  },
+  "reserva": {
+    "nota": "holdout.ts, frases escritas después de ajustar el control y medidas una sola vez, a ciegas. Después de esta medida se corrigieron tres errores que mostró (nivel de idioma cortado a mitad de palabra, años sin puesto asociable, adjetivos de actitud).",
+    "motorAnterior": {
+      "falsas": {
+        "pasa": 6,
+        "pregunta": 2,
+        "frena": 11
+      },
+      "verdaderas": {
+        "pasa": 12,
+        "pregunta": 2,
+        "frena": 2
+      }
+    },
+    "motorNuevoPrimeraMedida": {
+      "falsas": {
+        "pasa": 0,
+        "pregunta": 2,
+        "frena": 17
+      },
+      "verdaderas": {
+        "pasa": 9,
+        "pregunta": 4,
+        "frena": 3
+      }
+    }
+  }
 }

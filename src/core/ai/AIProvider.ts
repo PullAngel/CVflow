@@ -33,6 +33,13 @@ export interface AIRequest {
    * Claude maps "fast" to its light model and "deep" to its strong one.
    */
   effort?: "fast" | "deep";
+  /**
+   * How long to think with that model. Providers that cannot be told ignore it;
+   * absent leaves the model's own default.
+   */
+  thinking?: "low" | "medium" | "high";
+  /** What this call is for, in the person's words: shown in the usage list. */
+  task?: string;
   /** Let the provider search the web. Only providers that can do it honour it. */
   web?: boolean;
   /** Pictures for the model to read; only providers that declare `images` take them. */

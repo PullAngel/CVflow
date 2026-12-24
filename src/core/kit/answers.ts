@@ -6,6 +6,7 @@
  * answers saved from the AI's own questions are prefilled when it asks again.
  */
 import { ApplicationKitSchema, id, type Answer, type ApplicationKit, type ProfessionalBase } from "../domain/model";
+import { yearsAnswer } from "../match/years";
 
 const QUESTIONS: [string, string][] = [
   ["salary-ars", "Pretensión salarial bruta mensual en ARS"],
@@ -16,12 +17,24 @@ const QUESTIONS: [string, string][] = [
   ["zone", "Zona donde vives"],
   ["start", "¿Cuándo puedes empezar?"],
   ["years", "Años de experiencia"],
+  // What filters people out before anyone reads the CV. Compared on the device
+  // with each posting and never sent to the AI.
+  ["permit", "¿Tienes permiso para trabajar en el país del aviso?"],
+  ["shifts", "¿Puedes con turnos rotativos, noches o guardias?"],
+  ["mobility", "¿Tienes movilidad propia o disponibilidad para viajar?"],
   ["why", "¿Por qué te interesa el puesto?"],
 ];
 
 export const defaultKit = (): ApplicationKit => ApplicationKitSchema.parse({
   answers: QUESTIONS.map(([key, question]) => ({ id: key, question })),
 });
+
+/** A bank saved before a question existed gets it, empty, and loses nothing. */
+export function withNewQuestions(kit: ApplicationKit): ApplicationKit {
+  const known = new Set(kit.answers.map((a) => a.id));
+  const fresh = defaultKit().answers.filter((a) => ["permit", "shifts", "mobility"].includes(a.id) && !known.has(a.id));
+  return fresh.length ? { ...kit, answers: [...kit.answers, ...fresh] } : kit;
+}
 
 /** What to paste for a profile: its variant, or the general answer. */
 export function answerFor(a: Answer, profileId: string): { short: string; long: string } {
@@ -38,36 +51,15 @@ export function editAnswer(a: Answer, profileId: string, patch: { short?: string
   return { ...a, byProfile };
 }
 
-/** Months worked, counting overlapping jobs once. */
-export function monthsWorked(base: ProfessionalBase, today: Date): number {
-  const month = (value: string) => {
-    const m = /^(\d{4})(?:-(\d{1,2}))?/.exec(value.trim());
-    return m ? Number(m[1]) * 12 + Number(m[2] ?? 1) - 1 : null;
-  };
-  const now = today.getFullYear() * 12 + today.getMonth();
-  const periods = base.experiences
-    .map((e) => [month(e.startDate), e.endDate ? month(e.endDate) : now])
-    .filter((p): p is [number, number] => p[0] !== null && p[1] !== null)
-    .sort((a, b) => a[0] - b[0]);
-  let total = 0;
-  let covered = 0;
-  for (const [from, to] of periods) {
-    total += Math.max(0, to - Math.max(from, covered));
-    covered = Math.max(covered, to);
-  }
-  return total;
-}
-
 /** What the base already says, offered for the person to confirm. */
 export function suggestedAnswers(base: ProfessionalBase, today = new Date()): Record<string, string> {
   const english = base.languages.find((l) => /ingl|english/i.test(l.name));
-  const years = Math.floor(monthsWorked(base, today) / 12);
   const { amount, currency } = base.salary;
   const out: Record<string, string> = {
     zone: base.personal.location,
     start: base.availability,
     english: english?.cefr ?? "",
-    years: years ? `${years} ${years === 1 ? "año" : "años"}` : "",
+    years: yearsAnswer(base, today),
   };
   if (amount && /^(ars|usd)$/i.test(currency)) out[`salary-${currency.toLowerCase()}`] = `${amount} ${currency.toUpperCase()}`;
   return Object.fromEntries(Object.entries(out).filter(([, v]) => v));
@@ -128,6 +120,9 @@ const ASKS: Record<string, RegExp> = {
   zone: /zona|ubicaci[oó]n|resid|location/i,
   start: /incorporaci[oó]n|disponibilidad|inmediat|start date|availability/i,
   years: /años de experiencia|years of experience/i,
+  permit: /permiso de trabajo|visa|work permit|authorized to work/i,
+  shifts: /turno|guardia|noche|24 ?[x/] ?7|rotativ|fines? de semana|shift/i,
+  mobility: /movilidad|viajar|travel/i,
   why: /por qu[eé]|motivaci|why /i,
 };
 

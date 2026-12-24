@@ -7,6 +7,7 @@ import { englishCopy, missingTranslations } from "../../core/i18n/english";
 import { ProfileStyles, SummaryWriter } from "../components/WritingStyles";
 import { useApp } from "../../state/store";
 import { Field, ListField, Modal, PaperPreview, splitList } from "../components/shared";
+import { countedJobs, monthsOf, wholeYears } from "../../core/match/years";
 import { buildResume, orderedSections } from "../../core/tailor/buildResume";
 import { id, ProfileSchema, type Profile, type SectionId } from "../../core/domain/model";
 
@@ -213,6 +214,7 @@ function ProfileEditor(props: { profile: Profile; onSave: (p: Profile) => void; 
 
       {base.experiences.length > 0 && (
         <>
+          <CountedJobs profile={p} onChange={(countedExperiences) => setP({ ...p, countedExperiences })} />
           <h3 style={{ marginTop: 12 }}>Experiencias en este perfil</h3>
           <p className="muted small">Puedes darle a cada experiencia un texto propio para este perfil sin modificar el original (vacío = usar el original).</p>
           {base.experiences.map((e) => {
@@ -247,5 +249,28 @@ function ProfileEditor(props: { profile: Profile; onSave: (p: Profile) => void; 
         Guardar perfil
       </button>
     </Modal>
+  );
+}
+
+/** Which jobs add years in this profile's field: guessed from their names until the person says. */
+function CountedJobs({ profile, onChange }: { profile: Profile; onChange: (ids: string[]) => void }) {
+  const base = useApp((s) => s.base);
+  const { jobs, confirmed } = countedJobs(base, profile);
+  const ids = new Set(jobs.map((j) => j.id));
+  const years = wholeYears(monthsOf(jobs, new Date()));
+  return (
+    <>
+      <h3 style={{ marginTop: 12 }}>Años de experiencia en este rubro: {years}</h3>
+      <p className="muted small">
+        {confirmed ? "Cuento los trabajos que marcaste." : "Los elegí por el nombre del perfil. Corrígelos si hace falta: con esto se comparan los años que piden los avisos."}
+      </p>
+      {base.experiences.map((e) => (
+        <label key={e.id} className="row" style={{ cursor: "pointer", padding: "2px 0" }}>
+          <input type="checkbox" style={{ width: "auto" }} checked={ids.has(e.id)}
+            onChange={(ev) => onChange(ev.target.checked ? [...ids, e.id] : [...ids].filter((x) => x !== e.id))} />
+          <span className="small">{e.role} — {e.company}{e.endUnknown ? " (falta la fecha de fin, no suma)" : ""}</span>
+        </label>
+      ))}
+    </>
   );
 }

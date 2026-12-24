@@ -10,19 +10,24 @@
  * documents LOCALLY — the AI only ever sees the [Nombre]/[Empresa] markers.
  */
 import {
-  CompanionDocsSchema, JobAnalysisSchema,
-  type CompanionDocs, type JobAnalysis, type JobPosting, type Profile,
+  CompanionDocsSchema, JobAnalysisSchema, ProfileSchema,
+  type ApplicationKit, type ChangeProposal, type CompanionDocs, type JobAnalysis, type JobPosting, type Profile,
   type Preferences, type ProfessionalBase, type ResumeSnapshot, type Settings,
 } from "../domain/model";
-import { AIProviderError, extractJson, type AIMessage, type AIProvider } from "../ai/AIProvider";
-import type { Effort } from "../ai/providers/claudeModels";
+import { AIProviderError, extractJson, type AIMessage, type AIProvider, type AIRequest } from "../ai/AIProvider";
+import { WRITING_THINKING, type Effort } from "../ai/providers/claudeModels";
 import { getProvider } from "../ai/providers";
 import {
   buildAnalysisPrompt, buildAnswerPrompt, buildCompanionPrompt, buildCvImportPrompt, buildProposalPrompt,
-  buildSummaryPrompt,
+  buildRepairPrompt, buildSummaryPrompt, type RequirementLine,
 } from "../prompt/PromptEngine";
 import { companionStyleBlocks, styleBlockFor, type StylePick } from "../style/styles";
-import { buildEvidence, inflationWords, unsupportedTerms } from "./evidence";
+import type { Line } from "../match/lines";
+import type { Row } from "../match/matrix";
+import { gapQuestions, matchPosting, postingTitle } from "../match/posting";
+import { says } from "../match/words";
+import { checkText, guardContext, readAnswers } from "./guard";
+import { localChanges } from "./localChanges";
 import { z } from "zod";
 import { ExtractedCvSchema, type ExtractedCv } from "../import/cvImport";
 import { buildDuplicatePrompt, parseDuplicateAnswer, type DuplicatePair } from "../import/duplicates";
@@ -109,12 +114,13 @@ async function completeJson<T>(
   responseSchema: ResponseSchema,
   signal?: AbortSignal,
   effort: Effort = "fast",
+  how: Pick<AIRequest, "thinking" | "task"> = {},
 ): Promise<T> {
   const call = async (msgs: AIMessage[], temp: number) => {
     const res = await cfg.provider.complete(
       // Providers that cannot constrain decoding simply ignore the schema
       // and rely on the prompt contract plus `extractJson`.
-      { messages: msgs, json: true, temperature: temp, responseSchema, signal, effort },
+      { messages: msgs, json: true, temperature: temp, responseSchema, signal, effort, ...how },
       { apiKey: cfg.apiKey, model: cfg.model },
     );
     return parse(extractJson(res.text));
@@ -145,40 +151,117 @@ async function completeJson<T>(
   }
 }
 
+const writing = (task: string) => ({ thinking: WRITING_THINKING, task });
+
 export async function analyzeJob(
   job: JobPosting, base: ProfessionalBase, profile: Profile, settings: Settings,
-  signal?: AbortSignal,
+  signal?: AbortSignal, kit?: ApplicationKit,
 ): Promise<JobAnalysis> {
-  return completeJson(
+  const analysis = await completeJson(
     providerConfig(settings),
     buildAnalysisPrompt(job, base, profile),
     (raw) => JobAnalysisSchema.parse(raw),
     0.2,
     jobAnalysisResponseSchema,
     signal,
+    "fast",
+    writing("Analizar el aviso"),
   );
+  return checkedAnalysis(analysis, job, base, profile, kit);
+}
+
+/**
+ * What is met and what is missing is decided here, line by line, not by the
+ * model: it answers from the same words but cannot be held to a proof.
+ */
+export function checkedAnalysis(
+  analysis: JobAnalysis, job: JobPosting, base: ProfessionalBase, profile: Profile, kit?: ApplicationKit,
+): JobAnalysis {
+  const rows = matchPosting({ job, analysis, base, profile, kit });
+  if (!rows.length) return analysis;
+  const names = (verdict: string) => rows.filter((r) => r.verdict === verdict && r.req.area !== "personal").map((r) => r.req.term);
+  const gaps = gapQuestions(rows).map((q) => q.question);
+  // The AI may ask for context too, but not twice about the same thing.
+  const extra = analysis.questions.filter((q) => !rows.some((r) => r.req.area !== "personal" && says(q, r.req.term)));
+  return { ...analysis, matched: names("cumple"), missing: names("no cumple"), questions: [...gaps, ...extra.slice(0, 2)] };
+}
+
+/** The table as the AI sees it: only what can be shown in a CV, never permits, shifts or places. */
+export function tableForAI(rows: Row[]): RequirementLine[] {
+  return rows.filter((r) => r.req.area === "habilidad").map((r) => ({
+    pide: r.req.term,
+    exigencia: r.req.kind,
+    estado: r.level === "en formación" ? "aprendiendo" : r.verdict === "cumple" ? "tiene" : "no tiene",
+    ...(r.proof && r.verdict === "cumple" ? { prueba: { itemId: r.proof.itemId, texto: r.proof.text } } : {}),
+  }));
+}
+
+/** What the person answered about this posting, as lines that can prove something. */
+const answerLines = (raw: string): Line[] => readAnswers(raw).yes.map((text, i) => (
+  { id: `respuesta:${i}`, itemId: "", section: "summary" as const, text, level: "usado" as const }));
+
+export interface ProposeContext {
+  job?: JobPosting;
+  kit?: ApplicationKit;
+  /** Another model for the writing: used only to compare. */
+  effort?: Effort;
 }
 
 export async function proposeChanges(
   snapshot: ResumeSnapshot, analysis: JobAnalysis, profile: Profile,
-  base: ProfessionalBase, settings: Settings, userAnswers = "", signal?: AbortSignal,
+  base: ProfessionalBase, settings: Settings, userAnswers = "", signal?: AbortSignal, context: ProposeContext = {},
 ): Promise<ValidationResult & { catalog: ItemCatalog }> {
+  const { job, kit } = context;
+  const cfg = providerConfig(settings);
+  const effort = context.effort ?? (settings.deepTailor ? "deep" : "fast");
   const catalog = buildItemCatalog(base, profile);
   const visibleIds = new Set(snapshot.sections.flatMap((s) => s.items.map((i) => i.id)));
   const excludedItems = [...catalog.entries()]
     .filter(([itemId]) => !visibleIds.has(itemId))
     .map(([itemId, e]) => ({ id: itemId, section: e.sectionId, title: e.item.title }));
+  const rows = job ? matchPosting({ job, analysis, base, profile, kit, extra: answerLines(userAnswers) }) : [];
 
+  const asArray = (r: unknown) => (Array.isArray(r) ? (r as unknown[]) : []);
   const raw = await completeJson(
-    providerConfig(settings),
-    buildProposalPrompt(snapshot, analysis, profile, userAnswers, excludedItems, styleBlockFor("summary", profile, settings)),
-    (r) => (Array.isArray(r) ? (r as unknown[]) : []),
+    cfg,
+    buildProposalPrompt(snapshot, analysis, profile, userAnswers, excludedItems, styleBlockFor("summary", profile, settings), tableForAI(rows)),
+    asArray,
     0.35,
     proposalsResponseSchema,
     signal,
-    settings.deepTailor ? "deep" : "fast",
+    effort,
+    writing("Proponer cambios"),
   );
-  return { ...validateProposals(raw, base, profile, catalog, userAnswers), catalog };
+  const check = (list: unknown[]) => validateProposals(list, base, profile, catalog, userAnswers, rows);
+  let result = check(raw);
+
+  // What was stopped only for its words goes back once. If it fails or comes
+  // back with the same problem, the first verdict stands.
+  const stopped = result.discarded.filter((d) => d.retry);
+  if (stopped.length) {
+    try {
+      const fixed = await completeJson(
+        cfg, buildRepairPrompt(stopped.map((d) => ({ proposal: d.retry!.raw, words: d.retry!.words })), profile, profile.rules.forbiddenWords),
+        asArray, 0.2, proposalsResponseSchema, signal, effort, writing("Corregir lo que se frenó"),
+      );
+      const again = check(fixed);
+      const saved = new Set([...again.proposals, ...again.confirm].map((p) => p.description));
+      result = {
+        proposals: [...result.proposals, ...again.proposals],
+        confirm: [...result.confirm, ...again.confirm],
+        discarded: result.discarded.filter((d) => !d.retry || !saved.has(d.description)),
+      };
+    } catch (e) {
+      if (signal?.aborted) throw e;
+    }
+  }
+
+  // The device's own changes come first and replace the AI's of the same kind.
+  const local = job ? localChanges({ snapshot, rows, base, profile, catalog, title: postingTitle(job, analysis) }) : [];
+  const doneHere = (p: ChangeProposal) =>
+    (rows.length > 0 && (p.kind === "reorder-skills" || p.kind === "reorder-bullets" || p.kind === "reorder-items"))
+    || local.some((l) => l.kind === p.kind && l.itemId === p.itemId && l.section === p.section);
+  return { ...result, proposals: [...local, ...result.proposals.filter((p) => !doneHere(p))], catalog };
 }
 
 export async function generateCompanionDocs(
@@ -193,6 +276,8 @@ export async function generateCompanionDocs(
     0.5,
     companionDocsResponseSchema,
     signal,
+    "fast",
+    writing("Correo y mensajes"),
   );
   // Local substitution: real identity never travels to the provider.
   const fill = (text: string) =>
@@ -391,17 +476,12 @@ export interface CheckedText {
   warnings: string[];
 }
 
-/** What the person's own material backs: the Base plus what each profile already says. */
-function profileEvidence(base: ProfessionalBase, profile?: Profile) {
-  return buildEvidence(base, profile
-    ? [profile.rules.headlineOverride, profile.rules.summaryOverride, ...profile.overrides.map((o) => o.textOverride)]
-    : []);
-}
-
 /** The same check a tailoring proposal goes through, for one free text. */
 export function checkWritten(text: string, base: ProfessionalBase, profile?: Profile): CheckedText {
-  const ev = profileEvidence(base, profile);
-  return { text, blocked: unsupportedTerms(text, ev), warnings: inflationWords(text, ev) };
+  const holder = profile ?? ProfileSchema.parse({ id: "", name: "", createdAt: 0, updatedAt: 0 });
+  const { blocked, confirm, warnings } = checkText(text, guardContext(base, holder));
+  // Here there is no card to confirm on, so a doubt is a warning to read.
+  return { text, blocked, warnings: [...warnings, ...confirm.map((c) => c.term)] };
 }
 
 /**
@@ -418,6 +498,8 @@ export async function proposeSummary(
     0.5,
     summaryResponseSchema,
     signal,
+    "fast",
+    writing("Resumen profesional"),
   );
   return checkWritten(summary.trim(), base, profile);
 }
@@ -436,6 +518,8 @@ export async function draftAnswer(
     0.4,
     answerResponseSchema,
     signal,
+    "fast",
+    writing("Respuesta para el banco"),
   );
   return { short: checkWritten(got.short.trim(), base, profile), long: checkWritten(got.long.trim(), base, profile) };
 }

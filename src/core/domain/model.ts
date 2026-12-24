@@ -65,6 +65,8 @@ export const ExperienceSchema = z.object({
   location: z.string().default(""),
   startDate: z.string(),                   // ISO "YYYY-MM"
   endDate: z.string().nullable().default(null), // null = current
+  /** Imported without an end date and not confirmed yet: neither "current" nor counted as years. */
+  endUnknown: z.boolean().optional(),
   summary: z.string().default(""),
   achievements: z.array(AchievementSchema).default([]),
   technologies: z.array(z.string()).default([]),
@@ -115,7 +117,8 @@ export const CertificationSchema = z.object({
 export const LanguageSchema = z.object({
   id: z.string(),
   name: z.string(),
-  level: z.enum(["basic", "intermediate", "advanced", "fluent", "native"]),
+  /** "" = the person has not said. Never filled in by guessing. */
+  level: z.enum(["", "basic", "intermediate", "advanced", "fluent", "native"]),
   /** European framework level, when the person knows it. Wins over `level`. */
   cefr: z.enum(["", "A1", "A2", "B1", "B2", "C1", "C2"]).default(""),
   certification: z.string().default(""),
@@ -132,6 +135,18 @@ export const SkillSchema = z.object({
   group: z.string().default(""),
   /** Other ways a posting may name it. For matching only, never as evidence. */
   aliases: z.array(z.string()).default([]),
+  /** Being learned: always shown with its label, never mixed with experience. */
+  learning: z.boolean().optional(),
+});
+
+/** "This is what I call X", confirmed by the person while looking at their own line. */
+export const EquivalenceSchema = z.object({
+  id: z.string(),
+  /** The other name, or the figure's full sentence, that the person confirmed. */
+  term: z.string(),
+  /** Their own line it was confirmed against. If the line goes, so does this. */
+  source: z.string(),
+  at: z.number().default(0),
 });
 
 /** Practice and community: CTFs, wargames, conferences, volunteering. */
@@ -176,6 +191,8 @@ export const ProfessionalBaseSchema = z.object({
    * longer says the same thing. Absent in a Base older than the English CV.
    */
   translations: z.object({ en: z.record(z.string(), z.string()).default({}) }).default({}),
+  /** Confirmed one by one by the person. Absent in a Base older than the matching engine. */
+  equivalences: z.array(EquivalenceSchema).optional(),
   updatedAt: z.number().default(0),
 });
 
@@ -265,6 +282,8 @@ export const ProfileSchema = z.object({
   showPhoto: z.boolean().optional(),
   /** Which saved photo this profile uses. Absent means the Base's default. */
   photoId: z.string().optional(),
+  /** Jobs that count as experience in this profile's field. Absent = not confirmed yet. */
+  countedExperiences: z.array(z.string()).optional(),
   /** Writing style this profile prefers per kind of text. Absent means the default in Ajustes. */
   styles: StyleChoiceSchema.optional(),
   createdAt: z.number(),
@@ -314,11 +333,24 @@ export const JobAnalysisSchema = z.object({
   missing: z.array(z.string()).default([]),
   /** Questions the AI needs answered before proposing changes. */
   questions: z.array(z.string()).default([]),
+  /**
+   * Each requirement with the posting's exact words. One whose quote is not in
+   * the posting is dropped: see match/requirements.ts.
+   */
+  requirements: z.array(z.object({
+    quote: z.string(),
+    term: z.string(),
+    kind: z.enum(["excluyente", "obligatorio", "deseable", "mencionado"]).catch("obligatorio"),
+    /** Other usual names for the same thing, as the AI suggests them. Never evidence. */
+    variants: z.array(z.string()).default([]),
+  })).optional(),
 });
 
 export const ChangeKindSchema = z.enum([
   "rewrite-summary", "rewrite-item", "reorder-skills",
   "reorder-sections", "include-item", "exclude-item", "trim-item",
+  // Built on the device from the requirement table, never by the AI.
+  "set-headline", "reorder-bullets", "reorder-items", "include-skill", "include-bullet",
 ]);
 
 /**
@@ -340,7 +372,11 @@ export const ChangeProposalSchema = z.object({
   orderedList: z.array(z.string()).default([]),
   /** Wording that claims more than the base does; needs a deliberate accept. */
   warnings: z.array(z.string()).default([]),
-  status: z.enum(["pending", "accepted", "rejected", "edited"]).default("pending"),
+  /** Words of the text that only the person can vouch for, each with their own line beside it. */
+  confirm: z.array(z.object({ term: z.string(), source: z.string() })).optional(),
+  /** Requirements of the posting this change answers, in the posting's words. */
+  answers: z.array(z.string()).optional(),
+  status: z.enum(["pending", "accepted", "rejected", "edited", "needs-confirmation"]).default("pending"),
 });
 
 /* ---------------------------- Resolved snapshot --------------------------- */
@@ -430,6 +466,8 @@ export const TailorSessionSchema = z.object({
   analysis: JobAnalysisSchema.nullable().default(null),
   proposals: z.array(ChangeProposalSchema).default([]),
   discarded: z.array(z.object({ description: z.string(), why: z.string() })).default([]),
+  /** What the person answered about this posting, as sent. */
+  answers: z.string().optional(),
   baseSnapshot: ResumeSnapshotSchema.nullable().default(null),
   finalSnapshot: ResumeSnapshotSchema.nullable().default(null),
   companion: CompanionDocsSchema.nullable().default(null),
@@ -591,6 +629,7 @@ export type Course = z.infer<typeof CourseSchema>;
 export type Certification = z.infer<typeof CertificationSchema>;
 export type Language = z.infer<typeof LanguageSchema>;
 export type Skill = z.infer<typeof SkillSchema>;
+export type Equivalence = z.infer<typeof EquivalenceSchema>;
 export type Activity = z.infer<typeof ActivitySchema>;
 export type ProfessionalBase = z.infer<typeof ProfessionalBaseSchema>;
 export type SectionId = z.infer<typeof SectionIdSchema>;

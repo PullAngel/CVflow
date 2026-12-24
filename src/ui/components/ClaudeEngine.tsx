@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useApp } from "../../state/store";
 import { CLAUDE_MODELS, MOMENTS } from "../../core/ai/providers/claudeModels";
-import { usage } from "../../core/ai/providers/claude";
+import { callLog, usage } from "../../core/ai/providers/claude";
 
 /** Settings for the keyless engine: what runs on which model, and what was used. */
 export function ClaudeEngineCard() {
@@ -20,7 +20,7 @@ export function ClaudeEngineCard() {
           {Object.values(MOMENTS).map((m) => (
             <tr key={m.label}>
               <td>{m.label}</td>
-              <td><b>{CLAUDE_MODELS[m.effort].label}</b></td>
+              <td><b>{CLAUDE_MODELS[m.effort].label}</b>{"high" in m && m.high ? " · esfuerzo alto" : ""}</td>
             </tr>
           ))}
         </tbody>
@@ -36,6 +36,26 @@ export function ClaudeEngineCard() {
         {" "}({usage.web} con búsqueda web).{" "}
         <button className="btn ghost" onClick={() => refresh((n) => n + 1)}>Actualizar</button>
       </p>
+      {callLog.length > 0 && (
+        <details className="small">
+          <summary>Detalle de las últimas {callLog.length} consultas</summary>
+          <div style={{ overflowX: "auto" }}>
+            <table className="small">
+              <thead><tr><th>Para qué</th><th>Respondió</th><th>Tardó</th><th>Enviado</th><th>Recibido</th></tr></thead>
+              <tbody>
+                {callLog.map((c, i) => (
+                  <tr key={i}>
+                    <td>{c.task}</td>
+                    <td>{c.model}{c.thinking ? ` · pedido en ${c.thinking === "high" ? "alto" : c.thinking}` : ""}</td>
+                    <td>{c.seconds} s</td><td>{c.sent.toLocaleString("es-AR")} letras</td><td>{c.received.toLocaleString("es-AR")} letras</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p className="muted small">Claude dice qué modelo respondió, pero no confirma con cuánto esfuerzo lo hizo ni cuánto gastó.</p>
+        </details>
+      )}
       <p className="muted small">La página no puede ver cuánto te queda del plan: si se acaba, Claude lo avisa y la app espera.</p>
     </div>
   );

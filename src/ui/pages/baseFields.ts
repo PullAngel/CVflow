@@ -23,6 +23,11 @@ export const skillFields: FieldSpec<Skill>[] = [
       { value: "methodology", label: "Metodología" },
     ],
   },
+  {
+    key: "learning", label: "¿La sabes o la estás aprendiendo?", type: "select",
+    options: [{ value: "", label: "Ya la sé" }, { value: "si", label: "La estoy aprendiendo (sale como «en formación»)" }],
+    toInput: (v) => (v ? "si" : ""), fromInput: (raw) => (raw ? true : undefined),
+  },
   { key: "group", label: "Grupo (opcional, así sale en el CV)", placeholder: "Redes, Testing…" },
   { key: "years", label: "Años de experiencia (opcional)", ...numberField },
   { key: "aliases", label: "Sinónimos, separados por comas (no salen en el CV)", placeholder: "APIs REST, Scrum…", ...csvField },
@@ -74,6 +79,7 @@ export const languageFields: FieldSpec<Language>[] = [
   {
     key: "level", label: "Nivel", type: "select",
     options: [
+      { value: "", label: "Sin indicar" },
       { value: "basic", label: "Básico" },
       { value: "intermediate", label: "Intermedio" },
       { value: "advanced", label: "Avanzado" },

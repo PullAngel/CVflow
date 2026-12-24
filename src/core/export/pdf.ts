@@ -44,6 +44,9 @@ export function pdfDefinition(s: ResumeSnapshot) {
     ? { columns: [{ stack: heading, width: "*" }, { image: s.photo, width: PHOTO, height: PHOTO, margin: [10, 0, 0, 0] }], columnGap: 6 }
     : { stack: heading });
 
+  const fits = (item: ResumeSnapshot["sections"][number]["items"][number]) =>
+    [item.title, item.subtitle, item.body, item.meta, ...item.bullets].reduce((n, t) => n + Math.ceil(t.length / 95), 0) < 25;
+
   for (const sec of s.sections) {
     const rows = groupedLines(sec, " · ").map((r) => ({
       text: r.label ? [{ text: `${r.label}: `, bold: true }, { text: r.text }] : r.text,
@@ -56,7 +59,9 @@ export function pdfDefinition(s: ResumeSnapshot) {
       if (item.body) stack.push({ text: item.body, style: "body" });
       if (item.bullets.some((b) => b.trim())) stack.push({ ul: item.bullets.filter((b) => b.trim()), style: "body", margin: [8, 1, 0, 2] });
       if (item.meta) stack.push({ text: item.meta, style: "meta" });
-      return { stack, unbreakable: true, margin: [0, 5, 0, 0] };
+      // Kept together only while it can fit: a block taller than the page that
+      // must not break loses what does not fit.
+      return { stack, unbreakable: fits(item), margin: [0, 5, 0, 0] };
     });
     // The title travels with whatever comes first under it: never a heading alone at the foot of a page.
     const head = { stack: [
@@ -64,7 +69,7 @@ export function pdfDefinition(s: ResumeSnapshot) {
       { canvas: [{ type: "line", x1: 0, y1: 0, x2: PAGE_WIDTH, y2: 0, lineWidth: 0.6, lineColor: RULE }], margin: [0, 0, 0, 3] },
       ...rows,
       ...(items[0] ? [items[0]] : []),
-    ], unbreakable: true };
+    ], unbreakable: !sec.items[0] || fits(sec.items[0]) };
     content.push(head, ...items.slice(1));
   }
 

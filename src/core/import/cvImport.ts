@@ -144,6 +144,16 @@ function checkedDate(value: string, ev: Evidence): string {
   return match && ev.numbers.has(match[1]) ? value : "";
 }
 
+/** Does the CV say this job goes on? Looked for next to its start year, not anywhere. */
+function saysCurrent(startDate: string, sourceText: string): boolean {
+  const NOW = /actualidad|actualmente|\bactual\b|\bpresente\b|\bpresent\b|\bcurrent(?:ly)?\b|a la fecha|\bhoy\b|\btoday\b|\bnow\b/i;
+  const year = startDate.slice(0, 4);
+  if (!year) return false;
+  const lines = sourceText.split("\n");
+  return lines.some((line, i) => line.includes(year)
+    && (NOW.test(line) || (NOW.test(lines[i + 1] ?? "") && !/(?:19|20)\d{2}/.test(lines[i + 1] ?? ""))));
+}
+
 export function buildDraft(extracted: ExtractedCv, contact: Contact, sourceText: string): ImportDraft {
   const ev = buildEvidence(ProfessionalBaseSchema.parse({}), [sourceText]);
   // Names (company, degree, skill) must be there word for word; prose may be
@@ -166,10 +176,14 @@ export function buildDraft(extracted: ExtractedCv, contact: Contact, sourceText:
     if (!e.role && !e.company) continue;
     const startDate = checkedDate(e.startDate, ev);
     const endDate = checkedDate(e.endDate, ev) || null;
+    // No end date is "current" only if the CV says so. Guessing it turned old
+    // jobs into present ones and added years nobody worked.
+    const endUnknown = !endDate && !saysCurrent(startDate, sourceText);
     add("experiences", [e.role, e.company].filter(Boolean).join(" — "),
-      [[startDate, endDate ?? (startDate ? "actual" : "")].filter(Boolean).join(" a "), e.summary, ...e.achievements].filter(Boolean).join(" · "),
+      [[startDate, endDate ?? (startDate && !endUnknown ? "actual" : "")].filter(Boolean).join(" a "),
+        endUnknown ? "falta confirmar la fecha de fin" : "", e.summary, ...e.achievements].filter(Boolean).join(" · "),
       [...unknownName(e.role, e.company, ...e.technologies), ...unknownProse(e.summary, ...e.achievements)],
-      { ...e, startDate, endDate, tags: [], achievements: e.achievements.map((text) => ({ id: id(), text, tags: [] })) });
+      { ...e, startDate, endDate, ...(endUnknown ? { endUnknown } : {}), tags: [], achievements: e.achievements.map((text) => ({ id: id(), text, tags: [] })) });
   }
   for (const p of extracted.projects) {
     if (!p.name) continue;
@@ -208,10 +222,10 @@ export function buildDraft(extracted: ExtractedCv, contact: Contact, sourceText:
   }
   for (const l of extracted.languages) {
     if (!l.name) continue;
-    const level = LEVELS.find((v) => v === l.level) ?? "intermediate";
+    const level = LEVELS.find((v) => v === l.level) ?? "";
     const cefr = CEFR.find((v) => v === l.cefr.toUpperCase() && ev.words.has(v.toLowerCase())) ?? "";
     const certification = written(l.certification);
-    add("languages", l.name, [cefr || level, certification].filter(Boolean).join(" · "),
+    add("languages", l.name, [cefr || level || "falta confirmar el nivel", certification].filter(Boolean).join(" · "),
       unknownName(l.name), { name: l.name, level, cefr, certification });
   }
   for (const skill of extracted.skills) {

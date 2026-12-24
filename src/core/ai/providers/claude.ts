@@ -20,13 +20,15 @@ export interface ClaudeRuntime {
   kind: "sample" | "complete";
   canSearch: boolean;
   canImages: boolean;
-  run(input: string, opts: { effort: Effort; web: boolean; images?: Blob[]; signal?: AbortSignal }): Promise<{
+  run(input: string, opts: { effort: Effort; thinking?: "low" | "medium" | "high"; web: boolean; images?: Blob[]; signal?: AbortSignal }): Promise<{
     text: string; sources: { url: string; title: string }[];
+    /** The model that answered, when the host says it. */
+    model?: string;
   }>;
 }
 
 /** The reply to `sample()` when it works. */
-interface SampleResult { text?: string; sources?: { url?: string; title?: string }[] }
+interface SampleResult { modelApplied?: string; modelTierApplied?: string; text?: string; sources?: { url?: string; title?: string }[] }
 type SampleFn = ((input: string, opts?: Record<string, unknown>) => Promise<SampleResult>)
   & { limits?: () => Promise<{ webSearch?: boolean; images?: boolean }> };
 
@@ -39,11 +41,12 @@ async function fromSample(g: { use?: (name: string) => Promise<unknown> }): Prom
     kind: "sample",
     canSearch,
     canImages: Boolean(limits?.images),
-    async run(input, { effort, web, images, signal }) {
+    async run(input, { effort, thinking, web, images, signal }) {
       const model = CLAUDE_MODELS[effort];
       const res = await sample(input, {
         model: model.id,
         modelTier: model.tier,
+        ...(thinking ? { effort: thinking } : {}),
         signal,
         ...(web ? { webSearch: true } : {}),
         ...(images?.length ? { images } : {}),
@@ -51,7 +54,7 @@ async function fromSample(g: { use?: (name: string) => Promise<unknown> }): Prom
       const sources = (res.sources ?? [])
         .filter((s): s is { url: string; title?: string } => typeof s.url === "string")
         .map((s) => ({ url: s.url, title: s.title ?? "" }));
-      return { text: res.text ?? "", sources };
+      return { text: res.text ?? "", sources, model: res.modelApplied ?? (res.modelTierApplied ? `equivalente (${res.modelTierApplied})` : undefined) };
     },
   };
 }
@@ -100,8 +103,11 @@ function mapError(e: unknown): AIProviderError {
 }
 
 /** What this session has asked of Claude. The page cannot see the plan's remaining balance, only its own calls. */
+export interface CallRecord { task: string; asked: Effort; model: string; thinking: string; seconds: number; sent: number; received: number }
 export const usage = { fast: 0, deep: 0, web: 0 };
-export const resetUsage = () => { usage.fast = 0; usage.deep = 0; usage.web = 0; };
+/** The last calls, one by one: which model answered, how long it took and how much text went each way. */
+export const callLog: CallRecord[] = [];
+export const resetUsage = () => { usage.fast = 0; usage.deep = 0; usage.web = 0; callLog.length = 0; };
 
 export function createClaudeProvider(load: () => Promise<ClaudeRuntime | null>): AIProvider {
   return {
@@ -124,13 +130,22 @@ export function createClaudeProvider(load: () => Promise<ClaudeRuntime | null>):
       if (req.images?.length && !runtime.canImages) {
         throw new AIProviderError("Este Claude no puede leer imágenes. Pega el texto del aviso.", "config");
       }
+      const input = toInput(req.messages);
+      const effort = req.effort ?? "fast";
+      const started = Date.now();
       try {
-        const { text, sources } = await runtime.run(toInput(req.messages), {
-          effort: req.effort ?? "fast", web: Boolean(req.web), images: req.images, signal: req.signal,
+        const { text, sources, model } = await runtime.run(input, {
+          effort, thinking: req.thinking, web: Boolean(req.web), images: req.images, signal: req.signal,
         });
         if (!text.trim()) throw new AIProviderError("Claude devolvió una respuesta vacía. Intenta de nuevo.", "empty");
         usage[req.effort ?? "fast"] += 1;
         if (req.web) usage.web += 1;
+        // Characters, not tokens: the host reports no token count, so none is claimed.
+        callLog.push({
+          task: req.task ?? "Otra consulta", asked: effort, model: model ?? "no informado", thinking: req.thinking ?? "",
+          seconds: Math.round((Date.now() - started) / 100) / 10, sent: input.length, received: text.length,
+        });
+        if (callLog.length > 30) callLog.shift();
         return { text, sources };
       } catch (e) {
         throw e instanceof AIProviderError ? e : mapError(e);

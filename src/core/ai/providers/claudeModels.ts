@@ -15,15 +15,21 @@ export const CLAUDE_MODELS: Record<Effort, { id: string; tier: "quick" | "comple
 };
 
 /**
+ * How hard Haiku thinks where the CV is written or judged. Chosen by the person
+ * (24/12/2026). It has to be asked for: left alone, the model uses "medium".
+ */
+export const WRITING_THINKING = "high" as const;
+
+/**
  * The declared moments. Settings shows this table as it is, so what the person
  * reads is what runs. Sonnet is slower and uses more of their limits: it is
  * reserved for work where judgement over many sources pays for that.
  */
 export const MOMENTS = {
   importCv: { effort: "fast" as Effort, label: "Importar tu CV" },
-  analyzeJob: { effort: "fast" as Effort, label: "Analizar un aviso" },
-  proposeChanges: { effort: "fast" as Effort, label: "Proponer cambios al CV" },
-  companionDocs: { effort: "fast" as Effort, label: "Correo, referido y notas" },
+  analyzeJob: { effort: "fast" as Effort, label: "Analizar un aviso", high: true },
+  proposeChanges: { effort: "fast" as Effort, label: "Proponer cambios al CV", high: true },
+  companionDocs: { effort: "fast" as Effort, label: "Correo, referido y notas", high: true },
   readOffer: { effort: "fast" as Effort, label: "Leer un aviso desde su link o una captura" },
   followUp: { effort: "fast" as Effort, label: "Revisar el seguimiento de tus postulaciones" },
   reverseSearch: { effort: "deep" as Effort, label: "Buscar ofertas que encajan con tus CV" },

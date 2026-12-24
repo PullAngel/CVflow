@@ -2,6 +2,8 @@ import { useApp } from "../../state/store";
 import { ask } from "../dialog";
 import { Field, ListField, splitList } from "./shared";
 import { triage } from "../../core/triage/triage";
+import { languageOf } from "../../core/match/posting";
+import type { Row } from "../../core/match/matrix";
 import { id, type Preferences } from "../../core/domain/model";
 
 const MODES = [["remote", "Remoto"], ["hybrid", "Híbrido"], ["onsite", "Presencial"]] as const;
@@ -66,9 +68,12 @@ export function TriageCard() {
   const resetSession = useApp((s) => s.resetSession);
   if (!profile || job.rawText.trim().length < 40) return null;
 
-  const { fit, limits, signals } = triage({
-    text: job.rawText, company: job.company, base, profile, preferences: kit.preferences,
+  const { rows, gates, count, fit, limits, signals } = triage({
+    text: job.rawText, company: job.company, base, profile, preferences: kit.preferences, kit,
   });
+  const postingLanguage = languageOf(job.rawText);
+  const list = (verdict: Row["verdict"]) => rows.filter((r) => r.req.area === "habilidad" && r.verdict === verdict);
+  const named = (r: Row) => `${r.req.term}${r.req.kind === "deseable" ? " (deseable)" : r.req.kind === "excluyente" ? " (excluyente)" : ""}`;
   const keep = async () => {
     const { rawText, company, url } = job;
     await setKit({ ...kit, postings: [{ id: id(), rawText, company, url, savedAt: Date.now() }, ...kit.postings] });
@@ -78,25 +83,56 @@ export function TriageCard() {
   return (
     <div className="card" aria-live="polite">
       <h2>¿Vale la pena?</h2>
-      {limits.map((l) => <div key={l} className="warning">{l}</div>)}
-      {fit.score === null
-        ? <p className="muted small">No reconocí requisitos en el texto, así que no hay puntaje.</p>
-        : <p><b>{fit.score}%</b> de lo que reconocí en el aviso está en tu experiencia.</p>}
-      {fit.have.length > 0 && <p className="small"><b>Lo tienes:</b> {fit.have.join(", ")}</p>}
+      {postingLanguage && postingLanguage !== profile.rules.language && (
+        <div className="warning">
+          El aviso está en {postingLanguage === "en" ? "inglés" : "español"} y este perfil hace el CV en {profile.rules.language === "en" ? "inglés" : "español"}.
+          {postingLanguage === "en" ? " Si te lo piden en inglés, usa la versión en inglés de tu perfil antes de adaptar." : " Elige un perfil en español antes de adaptar."}
+        </div>
+      )}
+      {(limits.length > 0 || gates.length > 0) && (
+        <div className="warning" role="note">
+          <b>Puede dejarte afuera antes de que lean tu CV</b>
+          <ul style={{ margin: "4px 0 0", paddingLeft: 18 }}>
+            {limits.map((l) => <li key={l}>{l}</li>)}
+            {gates.map((g) => (
+              <li key={g.req.id}>
+                {g.verdict === "preguntar" ? "Confírmalo tú: " : "No lo cumples: "}<b>{g.req.term}</b>
+                {g.req.kind === "excluyente" ? " (excluyente)" : g.req.kind === "deseable" ? " (deseable)" : ""}. {g.note}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {count.must.total + count.nice.total + count.named.total === 0
+        ? <p className="muted small">No reconocí requisitos en el texto.</p>
+        : (
+          <p>
+            {[
+              count.must.total ? <span key="m"><b>{count.must.ok} de {count.must.total}</b> obligatorios{count.must.ask ? ` (${count.must.ask} por confirmar)` : ""}</span> : null,
+              count.nice.total ? <span key="n"><b>{count.nice.ok} de {count.nice.total}</b> deseables</span> : null,
+              count.named.total ? <span key="t"><b>{count.named.ok} de {count.named.total}</b> nombrados en las tareas, sin decir si los exige</span> : null,
+            ].filter(Boolean).map((x, i) => <span key={i}>{i ? " · " : ""}{x}</span>)}
+          </p>
+        )}
+      {list("cumple").length > 0 && (
+        <details className="small" open>
+          <summary><b>Lo tienes ({list("cumple").length})</b></summary>
+          <ul style={{ margin: "4px 0 8px", paddingLeft: 18 }}>
+            {list("cumple").map((r) => <li key={r.req.id}>{named(r)}{r.proof && r.proof.text !== r.req.term && <span className="muted">: {r.proof.text}</span>}</li>)}
+          </ul>
+        </details>
+      )}
       {fit.hidden.length > 0 && (
         <p className="small"><b>Lo tienes, pero no sale en el CV de este perfil:</b> {fit.hidden.join(", ")}</p>
       )}
-      {fit.missing.length > 0 && <p className="small"><b>No está en tu experiencia:</b> {fit.missing.join(", ")}</p>}
+      {list("no cumple").length > 0 && <p className="small"><b>No está en tu experiencia:</b> {list("no cumple").map(named).join(", ")}</p>}
       {fit.unread.length > 0 && (
-        <div className="small" style={{ marginBottom: 8 }}>
-          <b>Revisa estos requisitos, que no pude evaluar y el porcentaje no cuenta:</b>
-          <ul>{fit.unread.map((line) => <li key={line}>{line}</li>)}</ul>
-        </div>
+        <p className="small muted">También pide, y no se prueba con una palabra: {fit.unread.join("; ")}</p>
       )}
       {signals.length > 0 && (
         <p className="small"><b>Ojo, puede ser un aviso poco serio:</b> {signals.join(" ")}</p>
       )}
-      <p className="muted small">Es una comparación de palabras, hecha en tu dispositivo y sin IA. Lee el aviso igual.</p>
+      <p className="muted small">Hecho en tu dispositivo, sin IA. Puede leer mal una frase rara: lee el aviso igual.</p>
       <div className="row">
         <button className="btn" onClick={() => void keep()}>Guardar para después</button>
         <button className="btn ghost" onClick={() => void resetSession()}>Descartar</button>

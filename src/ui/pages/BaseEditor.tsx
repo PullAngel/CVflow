@@ -76,7 +76,7 @@ export function BasePage({ startImport, onImportClosed, onOpenSettings }: {
       <SimpleListSection<Skill>
         title={`Habilidades (${base.skills.length})`}
         items={base.skills}
-        render={(s) => <><b>{s.name}</b> <span className="muted small">{s.group ? `${s.group} · ` : ""}{s.category}{s.level ? ` · ${s.level}` : ""}{s.years ? ` · ${s.years} años` : ""}</span></>}
+        render={(s) => <><b>{s.name}{s.learning ? " (en formación)" : ""}</b> <span className="muted small">{s.group ? `${s.group} · ` : ""}{s.category}{s.level ? ` · ${s.level}` : ""}{s.years ? ` · ${s.years} años` : ""}</span></>}
                 form={(close, initial) => (
           <EntityForm<Skill>
             fields={skillFields}
@@ -166,18 +166,19 @@ export function BasePage({ startImport, onImportClosed, onOpenSettings }: {
       <SimpleListSection<Language>
         title={`Idiomas (${base.languages.length})`}
         items={base.languages}
-        render={(l) => <><b>{l.name}</b> <span className="muted small">{l.cefr || l.level}</span></>}
+        render={(l) => <><b>{l.name}</b> <span className="muted small">{l.cefr || l.level || "falta el nivel"}</span></>}
                 form={(close, initial) => (
           <EntityForm<Language>
             fields={languageFields}
             initial={initial}
-            defaults={{ level: "intermediate", cefr: "", certification: "" }}
+            defaults={{ level: "", cefr: "", certification: "" }}
             onCancel={close}
             onSave={(item) => { save({ languages: upsert(base.languages, item) }); close(); }}
           />
         )}
         onDelete={(itemId) => save({ languages: base.languages.filter((x) => x.id !== itemId) })}
       />
+      <Confirmed />
       <OtherSection key={`other-${imports}`} />
       <AnswerBankEditor />
       <LimitsEditor />
@@ -303,7 +304,8 @@ function ExperienceSection({ onAdded }: { onAdded: (itemIds: string[], label: st
                     <button className="btn ghost danger" onClick={() => { void ask(`¿Eliminar la experiencia «${e.role} — ${e.company}»?`).then((ok) => { if (ok) void setBase({ ...base, experiences: base.experiences.filter((x) => x.id !== e.id) }); }); }}>Eliminar</button>
                   </div>
                 </div>
-                <div className="muted small">{e.startDate} – {e.endDate ?? "actual"}</div>
+                <div className="muted small">{e.startDate} – {e.endUnknown ? "falta la fecha de fin" : e.endDate ?? "actual"}</div>
+                {e.endUnknown && <div className="warning small">Tu CV no decía hasta cuándo. Mientras no lo confirmes, no suma años ni sale como actual. Toca Editar.</div>}
                 <div className="small">{e.summary}</div>
               </>
             )}
@@ -330,6 +332,7 @@ function ExperienceForm(props: { initial?: Experience; onSave: (e: Experience) =
   const [location, setLocation] = useState(init?.location ?? "");
   const [startDate, setStartDate] = useState(init?.startDate ?? "");
   const [endDate, setEndDate] = useState(init?.endDate ?? "");
+  const [stillHere, setStillHere] = useState(!init?.endUnknown);
   const [summary, setSummary] = useState(init?.summary ?? "");
   const [achievements, setAchievements] = useState(init?.achievements.map((a) => a.text).join("\n") ?? "");
   const [technologies, setTechnologies] = useState(init?.technologies.join(", ") ?? "");
@@ -343,6 +346,12 @@ function ExperienceForm(props: { initial?: Experience; onSave: (e: Experience) =
         <div style={{ flex: 1 }}><Field label="Inicio (AAAA-MM)" value={startDate} onChange={setStartDate} placeholder="2023-03" /></div>
         <div style={{ flex: 1 }}><Field label="Fin (vacío = actual)" value={endDate} onChange={setEndDate} /></div>
       </div>
+      {init?.endUnknown && !endDate.trim() && (
+        <label className="check" style={{ marginBottom: 8 }}>
+          <input type="checkbox" checked={stillHere} onChange={(e) => setStillHere(e.target.checked)} />
+          <span>Sigo trabajando aquí</span>
+        </label>
+      )}
       <Field label="Descripción breve" textarea value={summary} onChange={setSummary} />
       <Field label="Logros cuantificables (uno por línea)" textarea value={achievements} onChange={setAchievements} />
       <Field label="Tecnologías (separadas por coma)" value={technologies} onChange={setTechnologies} />
@@ -350,6 +359,7 @@ function ExperienceForm(props: { initial?: Experience; onSave: (e: Experience) =
         onClick={() => props.onSave({
           id: init?.id ?? id(), role, company, location, startDate,
           endDate: endDate.trim() || null, summary,
+          ...(!endDate.trim() && !stillHere ? { endUnknown: true } : {}),
           achievements: achievements.split("\n").map((t) => t.trim()).filter(Boolean)
             .map((text, i) => ({ id: init?.achievements[i]?.id ?? id(), text, tags: [] })),
           technologies: technologies.split(",").map((t) => t.trim()).filter(Boolean),
@@ -401,6 +411,29 @@ function SimpleListSection<T extends { id: string }>(props: {
 
 
 
+
+/** What the person confirmed while adapting a CV: visible, and theirs to take back. */
+function Confirmed() {
+  const base = useApp((s) => s.base);
+  const setBase = useApp((s) => s.setBase);
+  const list = base.equivalences ?? [];
+  if (!list.length) return null;
+  return (
+    <details className="section">
+      <summary>Lo que confirmaste ({list.length})</summary>
+      <div className="inner">
+        <p className="muted small">Otros nombres para cosas tuyas, que aceptaste al adaptar un CV. Si cambias o borras la línea en la que se apoyan, dejan de valer.</p>
+        {list.map((q) => (
+          <div key={q.id} className="spread" style={{ padding: "6px 0", borderBottom: "1px solid var(--border)" }}>
+            <div><b>{q.term}</b><div className="muted small">Por tu línea: {q.source}</div></div>
+            <button className="btn ghost danger" aria-label={`Quitar ${q.term}`}
+              onClick={() => void setBase({ ...base, equivalences: list.filter((x) => x.id !== q.id) })}>Quitar</button>
+          </div>
+        ))}
+      </div>
+    </details>
+  );
+}
 
 function OtherSection() {
   const base = useApp((s) => s.base);

@@ -21,8 +21,9 @@ import * as store from "../core/storage/db";
 import { buildItemCatalog, buildResume } from "../core/tailor/buildResume";
 import { isPhoto, photoFor } from "../core/photo";
 import { withPoint } from "../core/restore";
+import type { ValidationResult } from "../core/tailor/proposals";
 import type { ImportResult } from "../core/import/importPlan";
-import { applyProposals, withAutoAcceptance } from "../core/tailor/proposals";
+import { applyProposals, forReview, withConfirmed } from "../core/tailor/proposals";
 import { supportedKeywords } from "../core/tailor/evidence";
 import {
   analyzeJob, draftAnswer, generateCompanionDocs, proposeChanges, proposeSummary, proposeTranslations, searchJobs,
@@ -33,7 +34,7 @@ import { missingTranslations, withTranslations, type TranslationProposal } from 
 import type { FoundJob } from "../core/search/reverseSearch";
 import { readFilters, type SearchFilters } from "../core/search/filters";
 import { buildDemoBase, buildDemoProfiles } from "../core/demo/demoData";
-import { defaultKit } from "../core/kit/answers";
+import { defaultKit, withNewQuestions } from "../core/kit/answers";
 import { getAccountSync } from "../core/storage/accountHandle";
 import { isoDay, trackApplication, withCvCopy } from "../core/applications/applications";
 
@@ -162,6 +163,8 @@ interface AppState {
   applyAccepted(): void;
   updateFinalSnapshot(s: ResumeSnapshot): void;
   /** Write the companion documents; `pick` changes the style of this one use only. */
+  /** The same posting and answers, written by the stronger model, to put side by side. Changes nothing. */
+  compareWriters(signal?: AbortSignal): Promise<ValidationResult>;
   buildCompanion(pick?: StylePick): Promise<void>;
   /** Propose a «Sobre mí» for a profile in a style. Nothing is saved. */
   writeSummary(profile: Profile, pick?: StylePick, signal?: AbortSignal): Promise<CheckedText>;
@@ -287,7 +290,7 @@ export const useApp = create<AppState>()(immer((set, get) => {
         s.applications = applications;
         s.restorePoints = restorePoints;
         s.settings = settings;
-        if (kit.answers.length) s.kit = kit;
+        if (kit.answers.length) s.kit = withNewQuestions(kit);
         s.selectedProfileId = restorable && saved!.profileId ? saved!.profileId : remembered;
         s.session = restorable ? { ...saved!, busy: false, error: "" } : emptySession();
         s.sessionRestored = Boolean(restorable) && isSessionWorthKeeping(s.session);
@@ -562,7 +565,7 @@ export const useApp = create<AppState>()(immer((set, get) => {
       });
       try {
         const { base, settings, session } = get();
-        const analysis = await analyzeJob(session.job, base, profile, settings, controller.signal);
+        const analysis = await analyzeJob(session.job, base, profile, settings, controller.signal, get().kit);
         const baseSnapshot = buildResume(base, profile);
         baseSnapshot.atsKeywords = supportedKeywords(analysis.atsKeywords, base);
 
@@ -575,14 +578,13 @@ export const useApp = create<AppState>()(immer((set, get) => {
           });
           return;
         }
-        const { proposals, discarded } = await proposeChanges(
-          baseSnapshot, analysis, profile, base, settings, "", controller.signal,
+        const found = await proposeChanges(
+          baseSnapshot, analysis, profile, base, settings, "", controller.signal, { job: session.job, kit: get().kit },
         );
         set((s) => {
           s.session.analysis = analysis;
           s.session.baseSnapshot = baseSnapshot;
-          s.session.proposals = withAutoAcceptance(proposals, settings.reviewAllProposals);
-          s.session.discarded = discarded;
+          Object.assign(s.session, forReview(found, settings.reviewAllProposals), { answers: "" });
           s.session.busy = false;
           s.session.step = "review";
         });
@@ -605,14 +607,15 @@ export const useApp = create<AppState>()(immer((set, get) => {
       const controller = new AbortController();
       inFlight = controller;
       userCancelled = false;
-      set((s) => { s.session.busy = true; s.session.error = ""; });
+      // What they just told may have gone into their Base: the CV starts from it.
+      const baseSnapshot = { ...buildResume(base, profile), atsKeywords: session.baseSnapshot.atsKeywords };
+      set((s) => { s.session.busy = true; s.session.error = ""; s.session.baseSnapshot = baseSnapshot; });
       try {
-        const { proposals, discarded } = await proposeChanges(
-          session.baseSnapshot, session.analysis, profile, base, settings, answers, controller.signal,
+        const found = await proposeChanges(
+          baseSnapshot, session.analysis, profile, base, settings, answers, controller.signal, { job: session.job, kit: get().kit },
         );
         set((s) => {
-          s.session.proposals = withAutoAcceptance(proposals, settings.reviewAllProposals);
-          s.session.discarded = discarded;
+          Object.assign(s.session, forReview(found, settings.reviewAllProposals), { answers });
           s.session.busy = false;
           s.session.step = "review";
         });
@@ -631,13 +634,21 @@ export const useApp = create<AppState>()(immer((set, get) => {
         p.status = status;
         if (editedAfter !== undefined) p.after = editedAfter;
       });
+      // "Yes, that's right" is worth remembering: it is not asked again while
+      // the line it was said about stays the same.
+      const p = get().session.proposals.find((x) => x.id === proposalId);
+      if (p?.confirm?.length && status === "accepted") {
+        const next = withConfirmed(get().base, p);
+        if (next !== get().base) void get().setBase(next);
+      }
     },
 
     setAllProposals(status) {
       set((s) => {
         for (const p of s.session.proposals) {
           // "Accept all" never sweeps in a flagged overstatement.
-          if (status === "accepted" && p.warnings.length) continue;
+          // nor what only the person can vouch for.
+          if (status === "accepted" && (p.warnings.length || p.confirm?.length)) continue;
           p.status = status;
         }
       });
@@ -666,6 +677,14 @@ export const useApp = create<AppState>()(immer((set, get) => {
     async writeAnswer(question, profileId, pick, signal) {
       const profile = get().profiles.find((p) => p.id === profileId);
       return draftAnswer(question, get().base, profile, get().settings, pick, signal);
+    },
+
+    async compareWriters(signal) {
+      const profile = activeProfile();
+      const { base, settings, session, kit } = get();
+      if (!profile || !session.analysis || !session.baseSnapshot) throw new Error("No hay un aviso para comparar.");
+      return proposeChanges(session.baseSnapshot, session.analysis, profile, base, settings, session.answers ?? "", signal,
+        { job: session.job, kit, effort: settings.deepTailor ? "fast" : "deep" });
     },
 
     async buildCompanion(pick) {

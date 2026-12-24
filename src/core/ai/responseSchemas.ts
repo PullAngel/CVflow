@@ -64,11 +64,24 @@ export const jobAnalysisResponseSchema: ResponseSchema = {
     matched: strList("Requisitos de la oferta que SÍ están respaldados por la base del candidato."),
     missing: strList("Requisitos de la oferta que NO aparecen en la base del candidato. No inventes."),
     questions: strList("Preguntas al candidato si falta información imprescindible. Vacío si no hace falta."),
+    requirements: {
+      type: "ARRAY", description: "Un elemento por requisito de la oferta, sin juntar varios.",
+      items: {
+        type: "OBJECT",
+        properties: {
+          quote: str("La frase de la oferta, copiada letra por letra."),
+          term: str("Nombre corto del requisito, con las palabras de la oferta."),
+          kind: { type: "STRING", enum: ["excluyente", "obligatorio", "deseable", "mencionado"], description: "Qué tan exigido está." },
+          variants: strList("Otras formas usuales de llamar a lo mismo, en español e inglés."),
+        },
+        required: ["quote", "term", "kind", "variants"],
+      },
+    },
   },
   required: [
     "detectedLanguage", "roleTitle", "seniority", "hardSkills", "tools",
     "methodologies", "softSkills", "atsKeywords", "responsibilities",
-    "niceToHave", "matched", "missing", "questions",
+    "niceToHave", "matched", "missing", "questions", "requirements",
   ],
 };
 
@@ -106,6 +119,7 @@ export const proposalsResponseSchema: ResponseSchema = {
       before: str("Texto original exacto, tal como aparece hoy."),
       after: str("Texto final exacto que quedará si se acepta. Solo reformula hechos existentes."),
       orderedList: strList("Solo para reordenamientos: la lista completa y final, en orden."),
+      answers: strList("Requisitos de la oferta que responde este cambio."),
     },
     required: ["kind", "section", "description", "reason", "before", "after", "orderedList", "itemId"],
   },

@@ -29,8 +29,8 @@ const section = (s: ReturnType<typeof buildResume>, id: string) => s.sections.fi
 describe("grupos de habilidades", () => {
   it("exporta un renglón por grupo, en el orden de la base, y lo suelto al final", () => {
     const text = toPlainText(buildResume(base(), profile()));
-    expect(text).toContain("Redes: Nmap, Wireshark\nTesting: Postman\nGit");
-    expect(toMarkdown(buildResume(base(), profile()))).toContain("Redes: Nmap · Wireshark");
+    expect(text).toContain("Redes: Wireshark, Nmap\nTesting: Postman\nGit");
+    expect(toMarkdown(buildResume(base(), profile()))).toContain("Redes: Wireshark · Nmap");
   });
 
   it("la habilidad priorizada arrastra a su grupo al principio", () => {
@@ -38,9 +38,9 @@ describe("grupos de habilidades", () => {
     expect(inlineLines(section(s, "skills")!, ", ")[0]).toBe("Testing: Postman");
   });
 
-  it("sin grupos queda un solo renglón alfabético, como antes", () => {
+  it("sin grupos queda un solo renglón, en el orden en que la persona las cargó", () => {
     const s = buildResume(base({ skills: [skill("SQL"), skill("Git")] }), profile());
-    expect(inlineLines(section(s, "skills")!, ", ")).toEqual(["Git, SQL"]);
+    expect(inlineLines(section(s, "skills")!, ", ")).toEqual(["SQL, Git"]);
   });
 
   it("el estimador cuenta un renglón por grupo", () => {

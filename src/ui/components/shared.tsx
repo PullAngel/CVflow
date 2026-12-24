@@ -87,7 +87,8 @@ export function PaperPreview({ s }: { s: ResumeSnapshot }) {
 const KIND_LABEL: Record<ChangeProposal["kind"], string> = {
   "rewrite-summary": "resumen", "rewrite-item": "reescritura", "reorder-skills": "orden · skills",
   "reorder-sections": "orden · secciones", "include-item": "incluir", "exclude-item": "excluir",
-  "trim-item": "recorte",
+  "trim-item": "recorte", "set-headline": "titular", "reorder-bullets": "orden · logros",
+  "reorder-items": "orden · proyectos", "include-skill": "sumar habilidad", "include-bullet": "sumar logro",
 };
 
 /**
@@ -119,7 +120,7 @@ export function ProposalCard(props: {
   const [draft, setDraft] = useState(p.after);
 
   return (
-    <div className={`card proposal ${p.status === "rejected" ? "rejected" : ""} ${p.status !== "pending" && p.status !== "rejected" ? "accepted" : ""}`}>
+    <div className={`card proposal ${p.status === "rejected" ? "rejected" : ""} ${p.status === "accepted" || p.status === "edited" ? "accepted" : ""}`}>
       <div className="spread">
         <span className="row" style={{ gap: 6 }}>
           <span className="kind">{KIND_LABEL[p.kind]}</span>
@@ -129,12 +130,23 @@ export function ProposalCard(props: {
             </span>
           )}
         </span>
-        {p.status !== "pending" && (
+        {p.status !== "pending" && p.status !== "needs-confirmation" && (
           <span className="kind">{p.status === "rejected" ? "rechazado" : p.status === "edited" ? "editado" : "aceptado"}</span>
         )}
       </div>
       <div style={{ margin: "4px 0 2px", fontWeight: 600, fontSize: ".92rem" }}>{p.description}</div>
       {p.reason && <div className="muted small">{p.reason}</div>}
+      {p.answers && p.answers.length > 0 && <div className="small">Responde a: {p.answers.map((a) => <span key={a} className="chip">{a}</span>)}</div>}
+      {p.confirm && p.confirm.length > 0 && (
+        <div className={p.status === "needs-confirmation" ? "warning" : "muted small"} role="note">
+          {p.confirm.map((c) => (
+            <div key={c.term} style={{ marginBottom: 4 }}>
+              ¿Es cierto «<b>{c.term}</b>»? Tu línea dice: «{c.source}»
+            </div>
+          ))}
+          {p.status === "needs-confirmation" && <div className="small">Si dices que sí, queda anotado en tu experiencia y no te lo pregunto de nuevo.</div>}
+        </div>
+      )}
       {p.warnings.length > 0 && (
         <div className="warning" role="note">
           Revisa antes de aceptar: «{p.warnings.join("», «")}» afirma más de lo que dice tu experiencia.
@@ -151,7 +163,7 @@ export function ProposalCard(props: {
             </div>
           )
       )}
-      {p.orderedList.length > 0 && (
+      {p.orderedList.length > 0 && p.kind !== "reorder-items" && (
         <div className="diff"><div className="add">{p.orderedList.join(" · ")}</div></div>
       )}
 
@@ -167,9 +179,9 @@ export function ProposalCard(props: {
 
       {!editing && (
         <div className="row" style={{ marginTop: 10 }}>
-          <button className="btn" onClick={() => onStatus("accepted")} disabled={p.status === "accepted"}>✓ Aceptar</button>
-          <button className="btn" onClick={() => onStatus("rejected")} disabled={p.status === "rejected"}>✕ Rechazar</button>
-          {p.after && <button className="btn ghost" onClick={() => { setDraft(p.after); setEditing(true); }}>Editar</button>}
+          <button className="btn" onClick={() => onStatus("accepted")} disabled={p.status === "accepted"}>{p.status === "needs-confirmation" ? "Sí, es así" : "✓ Aceptar"}</button>
+          <button className="btn" onClick={() => onStatus("rejected")} disabled={p.status === "rejected"}>{p.status === "needs-confirmation" ? "No" : "✕ Rechazar"}</button>
+          {p.after && !p.kind.startsWith("include-") && <button className="btn ghost" onClick={() => { setDraft(p.after); setEditing(true); }}>Editar</button>}
         </div>
       )}
     </div>

@@ -3,14 +3,15 @@
  * without spending quota: the person's own limits, signs that the posting is
  * not a real opening, and how much of what it names they can back.
  *
- * It is a word match, and the screen says so. Requirement lines it cannot turn
- * into terms are listed for the person to judge instead of being ignored.
+ * Everything comes from one table (core/match): requirement, proof, verdict.
+ * Attitudes ("proactiva") are listed for the person to judge, never scored.
  */
-import type { Preferences, ProfessionalBase, Profile } from "../domain/model";
+import type { ApplicationKit, Preferences, ProfessionalBase, Profile } from "../domain/model";
 import { buildResume } from "../tailor/buildResume";
-import { backs, buildEvidence, TECH, unsupportedTerms } from "../tailor/evidence";
-import { requirementsOf } from "./requirements";
-import { monthsWorked } from "../kit/answers";
+import { TECH } from "../tailor/evidence";
+import { isGate, tally, type Row } from "../match/matrix";
+import { matchPosting } from "../match/posting";
+import { namesOf } from "../match/requirements";
 import { toPlainText } from "../export/text";
 
 const plain = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
@@ -35,53 +36,28 @@ export interface Fit {
   unread: string[];
 }
 
-export function fitFor(text: string, base: ProfessionalBase, profile: Profile): Fit {
-  const own = [
-    ...base.skills.map((s) => ({ name: s.name.trim(), terms: [s.name, ...s.aliases] })),
-    ...[...base.experiences, ...base.projects].flatMap((e) => e.technologies)
-      .map((t) => ({ name: t.trim(), terms: [t] })),
-  ];
-  // Tools named only inside achievements or the summary count too.
-  const written = [
-    base.personal.summary,
-    ...base.experiences.flatMap((e) => [e.summary, ...e.achievements.map((a) => a.text)]),
-    ...base.projects.map((p) => p.description),
-  ].join("\n");
-  for (const word of TECH) if (mentions(written, word)) own.push({ name: word, terms: [word] });
-
-  const matched = new Map<string, string[]>();
-  for (const { name, terms } of own) {
-    if (!matched.has(plain(name)) && terms.some((t) => mentions(text, t))) matched.set(plain(name), [name, ...terms]);
-  }
-  const have = [...matched.values()].map(([name]) => name);
-  // A TECH word found in prose takes the spelling the posting uses.
-  const shown = have.map((name) => (TECH.has(name) ? text.match(new RegExp(escape(name), "i"))?.[0] ?? name : name));
-
-  const evidence = buildEvidence(base);
-  const missing = [...TECH].filter((word) =>
-    mentions(text, word) && unsupportedTerms(word, evidence).length > 0 &&
-    ![...matched.values()].some((terms) => terms.some((t) => mentions(t, word))));
+/** Both views of the same table: this one is the short summary the search uses to sort. */
+export function fitFor(text: string, base: ProfessionalBase, profile: Profile, rows = matchPosting({ job: { rawText: text }, base, profile })): Fit {
+  const asked = rows.filter((r) => r.req.area === "habilidad" || r.req.area === "idioma");
+  // A skill found through one of its other names shows as the person calls it.
+  const name = (r: Row) => {
+    const skill = base.skills.find((s) => s.id === r.proof?.id && s.aliases.some((a) => mentions(r.req.term, a)));
+    if (skill) return skill.name;
+    if (r.req.area === "idioma") return r.req.term.split(" ")[0];
+    return r.verdict !== "cumple" && TECH.has(plain(r.req.term)) ? plain(r.req.term) : r.req.term;
+  };
+  const uniq = (list: Row[]) => [...new Set(list.map(name))];
+  const ok = asked.filter((r) => r.verdict === "cumple");
+  const have = uniq(ok);
+  const missing = uniq(asked.filter((r) => r.verdict === "no cumple"));
 
   const cv = toPlainText(buildResume(base, profile));
-  const hidden = [...matched.values()].filter((terms) => !terms.some((t) => mentions(cv, t))).map(([name]) => name);
+  const hidden = uniq(ok.filter((r) => r.req.area === "habilidad"
+    && ![...namesOf(r.req), r.proof?.text ?? ""].some((n) => n && mentions(cv, n))));
+  const unread = rows.filter((r) => r.req.area === "personal").map((r) => r.req.quote);
 
-  // The posting's own words, for what neither list above knows about.
-  const requirements = requirementsOf(text);
-  const counted = () => [...matched.values()].flat().concat(missing);
-  for (const term of requirements.flatMap((r) => r.terms)) {
-    if (counted().some((known) => mentions(term, known) || mentions(known, term))) continue;
-    const words = term.split(/\s+/).filter((w) => w.length > 2);
-    if (words.length && words.every((w) => backs(evidence, w))) {
-      matched.set(plain(term), [term]);
-      shown.push(term);
-    } else missing.push(term);
-  }
-  const unread = requirements
-    .filter((r) => !r.terms.length && !counted().some((known) => mentions(r.line, known)))
-    .map((r) => r.line);
-
-  const total = shown.length + missing.length;
-  return { score: total ? Math.round((shown.length / total) * 100) : null, have: shown, hidden, missing, unread };
+  const total = have.length + missing.length;
+  return { score: total ? Math.round((have.length / total) * 100) : null, have, hidden, missing, unread };
 }
 
 /* --------------------------------- limits --------------------------------- */
@@ -111,7 +87,7 @@ function salaries(text: string) {
 }
 
 function limitsFor(
-  text: string, company: string, base: ProfessionalBase, prefs: Preferences, today: Date,
+  text: string, company: string, prefs: Preferences, rows: Row[],
 ): string[] {
   const out: string[] = [];
   const body = plain(text);
@@ -146,9 +122,8 @@ function limitsFor(
     out.push(`Ofrece ${stated.map((s) => s.raw).join(" a ")}, por debajo de tu mínimo.`);
   }
 
-  const years = Number(/(\d{1,2})\s*\+?\s*(?:anos|years)[^.\n]{0,30}experien/.exec(body)?.[1] ?? 0);
-  const mine = Math.floor(monthsWorked(base, today) / 12);
-  if (years > mine) out.push(`Pide ${years} años de experiencia; la tuya suma ${mine}.`);
+  // Years in what the posting asks about, not years of any work.
+  for (const r of rows) if (r.req.area === "años" && r.verdict === "no cumple") out.push(r.note);
 
   return out;
 }
@@ -175,12 +150,17 @@ function signalsFor(text: string, company: string): string[] {
 
 export function triage(input: {
   text: string; company: string; base: ProfessionalBase; profile: Profile;
-  preferences: Preferences; today?: Date;
+  preferences: Preferences; today?: Date; kit?: ApplicationKit;
 }) {
-  const { text, company, base, profile, preferences, today = new Date() } = input;
+  const { text, company, base, profile, preferences, kit, today = new Date() } = input;
+  const rows = matchPosting({ job: { rawText: text }, base, profile, kit, today });
   return {
-    fit: fitFor(text, base, profile),
-    limits: limitsFor(text, company, base, preferences, today),
+    rows,
+    /** What can leave someone out before anyone reads the CV. Years go with the limits. */
+    gates: rows.filter((r) => isGate(r) && r.req.area !== "años" && r.verdict !== "cumple"),
+    count: tally(rows),
+    fit: fitFor(text, base, profile, rows),
+    limits: limitsFor(text, company, preferences, rows),
     signals: signalsFor(text, company),
   };
 }

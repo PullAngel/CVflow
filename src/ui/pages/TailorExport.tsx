@@ -5,11 +5,48 @@ import { Field } from "../components/shared";
 import { AnswerBankCopy } from "../components/AnswerBank";
 import { RegisterCard } from "../components/Applications";
 import { StylePicker } from "../components/WritingStyles";
+import { coverage, type Place } from "../../core/tailor/coverage";
+import { matchPosting } from "../../core/match/posting";
 import type { StylePick } from "../../core/style/styles";
 import {
   defaultFileBase, downloadMarkdown, downloadPlainText, sanitizeFileBase, toDocx, toPdf,
 } from "../../core/export";
 import { buildEvidence, unsupportedTerms } from "../../core/tailor/evidence";
+
+const PLACE_LABEL: Record<Place, string> = {
+  logro: "en un logro", resumen: "en el titular o el resumen", habilidades: "solo en habilidades", formación: "en tus estudios", "no aparece": "no aparece",
+};
+
+/** Where each requirement the person meets ended up in this very document. */
+function Coverage() {
+  const s = useApp((st) => st.session.finalSnapshot);
+  const job = useApp((st) => st.session.job);
+  const analysis = useApp((st) => st.session.analysis);
+  const base = useApp((st) => st.base);
+  const profile = useApp((st) => st.profiles.find((p) => p.id === st.selectedProfileId));
+  const kit = useApp((st) => st.kit);
+  if (!s || !profile || !job.rawText.trim()) return null;
+  const all = matchPosting({ job, analysis, base, profile, kit });
+  const rows = coverage(s, all);
+  if (!rows.length) return null;
+  const weak = rows.filter((r) => r.place === "no aparece" || r.place === "habilidades").length;
+  return (
+    <div className="card">
+      <h2>Lo que pide el aviso, en este CV</h2>
+      <p className="muted small">
+        {weak ? `${weak} de ${rows.length} requisitos que cumples no se ven en un logro. Un logro convence más que una palabra suelta.` : "Todo lo que cumples se ve en un logro, en tu resumen o en tus estudios."}
+      </p>
+      <ul className="small" style={{ margin: 0, paddingLeft: 18 }}>
+        {rows.map((r) => (
+          <li key={r.row.req.id}>
+            <b>{r.row.req.term}</b>: {PLACE_LABEL[r.place]}
+            {r.place === "no aparece" && r.row.proof && <span className="muted">. Tu experiencia dice «{r.row.proof.text}» y este CV no lo muestra.</span>}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
 
 /**
  * Final review before export. One screen to confirm profile, language,
@@ -100,6 +137,8 @@ export function ExportStep({ onBack }: { onBack: () => void }) {
           onChange={setCustomFileBase}
         />
       </div>
+
+      <Coverage />
 
       <div className="card">
         <h2>Exportar CV</h2>

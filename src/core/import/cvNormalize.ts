@@ -205,7 +205,7 @@ export function normalizeExtracted(raw: unknown): Obj {
     const cefr = /\b([ABC][12])\b/i.exec([level, str(pick(e, ["cefr", "mcer"]))].join(" "))?.[1] ?? "";
     return {
       name: str(pick(e, ["name", "idioma", "nombre", "language", "lengua"])),
-      level: enumOf(LEVELS, level, "intermediate"), cefr: cefr.toUpperCase(),
+      level: enumOf(LEVELS, level, ""), cefr: cefr.toUpperCase(),
       certification: str(pick(e, ["certification", "certificacion", "certificado"])),
     };
   });

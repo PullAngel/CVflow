@@ -57,7 +57,7 @@ export function orderedSections(order: SectionId[]): SectionId[] {
 }
 
 function skillsSection(
-  title: string, visible: Skill[], priority: string[],
+  title: string, visible: Skill[], priority: string[], lang: "es" | "en",
 ): SnapshotSection | undefined {
   if (!visible.length) return undefined;
   const prio = priority.map((n) => n.toLowerCase());
@@ -65,17 +65,19 @@ function skillsSection(
     const i = prio.indexOf(s.name.toLowerCase());
     return i === -1 ? prio.length : i;
   };
-  // Groups keep the order in which the person entered them.
+  // Groups, and the skills inside each, keep the order in which the person
+  // entered them. Sorting by letter used to open the CV with "Ansible".
   const groupOrder = [...new Set(visible.map((s) => s.group.trim()))];
   const sorted = [...visible].sort((a, b) =>
     rank(a) - rank(b) ||
-    groupOrder.indexOf(a.group.trim()) - groupOrder.indexOf(b.group.trim()) ||
-    a.name.localeCompare(b.name));
+    groupOrder.indexOf(a.group.trim()) - groupOrder.indexOf(b.group.trim()));
+  // What is being learned never goes without saying so.
+  const shown = (s: Skill) => (s.learning ? `${s.name} (${lang === "en" ? "in training" : "en formación"})` : s.name);
   const grouped = sorted.filter((s) => s.group.trim());
   return {
-    sectionId: "skills", title, items: [], inline: sorted.map((s) => s.name),
+    sectionId: "skills", title, items: [], inline: sorted.map(shown),
     ...(grouped.length
-      ? { groups: Object.fromEntries(grouped.map((s) => [s.name.toLowerCase(), s.group.trim()])) }
+      ? { groups: Object.fromEntries(grouped.map((s) => [shown(s).toLowerCase(), s.group.trim()])) }
       : {}),
   };
 }
@@ -90,6 +92,8 @@ function included(overrides: ItemOverride[], itemId: string): boolean {
 }
 
 
+
+const isCurrentJob = (e: ProfessionalBase["experiences"][number]) => !e.endDate && !e.endUnknown;
 
 /**
  * Catalog of ALL resolvable items (exclusions ignored, textOverrides kept).
@@ -147,13 +151,14 @@ export function buildResume(base: ProfessionalBase, profile: Profile): ResumeSna
           // `? 1 : -1` never returned 0, which made the comparator report
           // "a before b" AND "b before a" for a tie — the resulting order was
           // then whatever the sort algorithm happened to do.
-          .sort((a, b) => b.startDate.localeCompare(a.startDate))
+          // The current job goes first even if it started before a finished one.
+          .sort((a, b) => Number(isCurrentJob(b)) - Number(isCurrentJob(a)) || b.startDate.localeCompare(a.startDate))
           .map((e) => {
             const o = overrideFor(overrides, e.id);
             return {
               id: e.id,
               title: `${tx(e.role)} — ${e.company}`,
-              subtitle: [formatPeriod(e.startDate, e.endDate, lang), e.location].filter(Boolean).join(" · "),
+              subtitle: [e.endUnknown ? formatMonthYear(e.startDate, lang) : formatPeriod(e.startDate, e.endDate, lang), e.location].filter(Boolean).join(" · "),
               body: tx(o?.textOverride || e.summary),
               bullets: e.achievements.filter((a) => included(overrides, a.id)).map((a) => tx(a.text)),
               meta: e.technologies.length ? e.technologies.join(", ") : "",
@@ -183,7 +188,7 @@ export function buildResume(base: ProfessionalBase, profile: Profile): ResumeSna
         const section = skillsSection(
           t.skills,
           base.skills.filter((s) => included(overrides, s.id)).map((s) => ({ ...s, name: tx(s.name), group: tx(s.group) })),
-          rules.skillPriority.map(tx));
+          rules.skillPriority.map(tx), lang);
         if (section) sections.push(section);
         break;
       }
@@ -239,7 +244,8 @@ export function buildResume(base: ProfessionalBase, profile: Profile): ResumeSna
             sectionId, title: t.languages, items: [],
             inline: base.languages.map((l) => {
               const level = l.cefr || (LEVEL_LABEL[lang][l.level] ?? l.level);
-              return `${tx(l.name)} (${[level, l.certification].filter(Boolean).join(", ")})`;
+              const detail = [level, l.certification].filter(Boolean).join(", ");
+              return detail ? `${tx(l.name)} (${detail})` : tx(l.name);
             }),
           });
         }
